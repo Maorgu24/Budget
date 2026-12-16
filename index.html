@@ -75,6 +75,7 @@ label{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}
 #fab{position:fixed;left:16px;bottom:calc(20px + env(safe-area-inset-bottom));width:56px;height:56px;border-radius:50%;border:0;background:var(--ac);color:var(--on);font-size:30px;line-height:1;box-shadow:0 6px 18px #0004;z-index:50}
 .cf{position:fixed;top:-40px;z-index:98;pointer-events:none;animation:fall 2.4s ease-in forwards}
 @keyframes fall{to{transform:translateY(112vh) rotate(360deg)}}
+.ghmsg{background:var(--soft);border-radius:12px;padding:10px 12px;margin:10px 0 0;font-size:14px;font-weight:600}
 </style>
 </head>
 <body>
@@ -457,7 +458,7 @@ async function ghRestore(sha){
 }
 function renderGh(){
   const b=$('ghBox');if(!b)return;
-  if(!gh){b.innerHTML=`<label>שם ה-repository</label><input id="ghRepo" dir="ltr" placeholder="username/budget-backup" value="${esc(ghDraft.repo)}"><label>טוקן</label><input id="ghTok" type="password" dir="ltr" autocomplete="off" placeholder="github_pat_..." value="${esc(ghDraft.token)}"><div class="row" style="margin-top:10px"><button class="main" onclick="ghConnect()">חבר ובדוק</button></div>${ghMsg?`<p class="note">${esc(ghMsg)}</p>`:''}`;return}
+  if(!gh){b.innerHTML=`<label>שם ה-repository</label><input id="ghRepo" dir="ltr" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="username/budget-backup" value="${esc(ghDraft.repo)}"><label>טוקן</label><input id="ghTok" type="password" dir="ltr" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="github_pat_..." value="${esc(ghDraft.token)}">${ghMsg?`<p class="ghmsg" id="ghMsgEl">${esc(ghMsg)}</p>`:''}<div class="row" style="margin-top:10px"><button class="main" onclick="ghConnect()" ${ghMsg==='בודק…'?'disabled':''}>חבר ובדוק</button></div>`;const m=$('ghMsgEl');if(m&&m.scrollIntoView)m.scrollIntoView({block:'nearest'});return}
   const t=ghOkTime();
   b.innerHTML=`<p class="note">☁️ מחובר ל-<bdi dir="ltr">${esc(gh.repo)}</bdi><br>${esc(ghMsg)}${t?` · גיבוי אחרון: ${ghTime(t)}`:''}</p><div class="row"><button class="ghost" style="flex:1" onclick="ghPush(true)">גבה עכשיו</button><button class="ghost" style="flex:1" onclick="ghVersions()">גרסאות</button><button class="ghost" onclick="ghDisc()">נתק</button></div>`+(ghVers?(ghVers.length?ghVers.map(v=>`<div class="snap"><span>${ghTime(v.d)}</span><button class="ghost" onclick="ghRestore('${v.sha}')">שחזר</button></div>`).join(''):'<p class="note">אין גרסאות</p>'):'');
 }
