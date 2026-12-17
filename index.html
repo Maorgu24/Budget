@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>התקציב שלי</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#ffffff" id="tc">
+<meta name="theme-color" content="#0fa3b1" id="tc">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -156,7 +156,7 @@ dialog:focus{outline:none}
 <div id="toast"></div>
 
 <script>
-const KEY='budget-app-v1',WKEY='budget-wall',VER=13;
+const KEY='budget-app-v1',WKEY='budget-wall',VER=14;
 const THEMES={
  sunset:{n:'שקיעה',e:'🌅',p:['☀️','🪙'],v:{bg:'#fff0e3',ink:'#4a2a26',mute:'#936e64',ac:'#ff6b57',ac2:'#ffb347',soft:'#ffe0cc',card:'rgba(255,255,255,.9)',line:'#f3d6c3',on:'#fff'}},
  candy:{n:'סוכריה',e:'🍭',p:['🍬','💖'],v:{bg:'#ffe6f2',ink:'#4a1d3a',mute:'#98607f',ac:'#e8509a',ac2:'#ff9ac8',soft:'#ffd0e6',card:'rgba(255,255,255,.9)',line:'#f6c3dc',on:'#fff'}},
@@ -276,7 +276,7 @@ function render(){
   $('poolMsg').textContent=!S.base?'קבע תקציב יומי בהגדרות':p>=0?LINES[t%3]:`בעוד ${Math.ceil(-p/cur)} ימים חוזרים לפלוס, בלי לחץ 💛`;
   $('periods').innerHTML=[['היום',1],['שבוע',7],['חודש',30]].map(([n,k])=>{
     const b=budgetSum(t-k+1,t),s=spentSince(k),pc=b?Math.max(0,Math.min(100,100-s/b*100)):0;
-    return`<div class="p"><b>${n}</b><div class="v">${fmt(b-s)}</div><small>מתוך ${fmt(b)}</small><div class="bar"><i style="width:${pc}%"></i></div></div>`}).join('');
+    return`<div class="p"><b>${n}</b><div class="v">${fmt(Math.max(0,b-s))}</div><small>מתוך ${fmt(b)}</small><div class="bar"><i style="width:${pc}%"></i></div></div>`}).join('');
   $('goals').innerHTML=S.goals.length?[...S.goals].sort((a,b)=>(b.main?1:0)-(a.main?1:0)).map(g=>{
     const ok=p>=g.price,miss=g.price-p,days=Math.ceil(miss/(cur||1)),pc=Math.max(0,Math.min(100,p/g.price*100));
     return`<div class="goal"><div class="top"><span>${g.main?'⭐ ':''}${esc(g.name)}</span><span>${fmt(g.price)}</span></div><div class="bar"><i style="width:${pc}%"></i></div>
