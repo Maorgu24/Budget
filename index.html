@@ -93,7 +93,7 @@ label{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}
 <section class="periods" id="periods"></section>
 
 <h2>חיוב חדש 💳</h2>
-<div class="box">
+<div class="box" id="addBox">
   <div class="row"><input id="amt" type="number" inputmode="decimal" placeholder="סכום ב-₪"><input id="note" placeholder="על מה? (לא חובה)"></div>
   <div class="chips2" id="plus"><button class="chip" data-p="10">+10</button><button class="chip" data-p="20">+20</button><button class="chip" data-p="50">+50</button><button class="chip" data-p="100">+100</button><button class="chip" id="pClr">נקה</button></div>
   <div class="row"><input id="date" type="date"><button class="chip" id="dToday">היום</button><button class="chip" id="dYest">אתמול</button></div>
@@ -154,7 +154,7 @@ label{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}
 <div id="toast"></div>
 
 <script>
-const KEY='budget-app-v1',WKEY='budget-wall',VER=10;
+const KEY='budget-app-v1',WKEY='budget-wall',VER=12;
 const THEMES={
  sunset:{n:'שקיעה',e:'🌅',p:['☀️','🪙'],v:{bg:'#fff0e3',ink:'#4a2a26',mute:'#936e64',ac:'#ff6b57',ac2:'#ffb347',soft:'#ffe0cc',card:'rgba(255,255,255,.9)',line:'#f3d6c3',on:'#fff'}},
  candy:{n:'סוכריה',e:'🍭',p:['🍬','💖'],v:{bg:'#ffe6f2',ink:'#4a1d3a',mute:'#98607f',ac:'#e8509a',ac2:'#ff9ac8',soft:'#ffd0e6',card:'rgba(255,255,255,.9)',line:'#f6c3dc',on:'#fff'}},
@@ -225,6 +225,14 @@ function ask(em,t,tx,ok='כן',no='ביטול'){return new Promise(res=>{
   const d=$('cdlg');let ans=false;
   d.onclose=()=>{d.onclose=null;res(ans)};
   $('cOk').onclick=()=>{ans=true;d.close()};$('cNo').onclick=()=>{ans=false;d.close()};d.showModal()})}
+function askSteps(steps){return new Promise(res=>{
+  const d=$('cdlg');let i=0,ans=false,t=0;
+  const show=()=>{const s=steps[i];$('cE').textContent=s[0];$('cT').textContent=s[1];$('cX').textContent=s[2];$('cOk').textContent=s[3];$('cNo').textContent=s[4];t=Date.now()};
+  show();
+  d.onclose=()=>{d.onclose=null;res(ans)};
+  $('cOk').onclick=()=>{if(Date.now()-t<300)return;if(i<steps.length-1){i++;show()}else{ans=true;d.close()}};
+  $('cNo').onclick=()=>{ans=false;d.close()};
+  d.showModal()})}
 function openEdit(title,fields,onSave,onDel){
   $('edT').textContent=title;
   $('edF').innerHTML=fields.map(f=>`<label>${f.label}</label><input id="f_${f.k}" type="${f.type}" ${f.type==='number'?'inputmode="decimal"':''} value="${esc(f.val)}">`).join('');
@@ -325,6 +333,7 @@ $('pClr').onclick=()=>{$('amt').value='';$('amt').focus()};
 $('dToday').onclick=()=>{$('date').value=today()};
 $('dYest').onclick=()=>{const d=new Date();d.setDate(d.getDate()-1);$('date').value=iso(d)};
 ['amt','note'].forEach(i=>$(i).addEventListener('keydown',e=>{if(e.key==='Enter')$('addBtn').click()}));
+try{new IntersectionObserver(es=>{$('fab').style.display=es[0].isIntersecting?'none':''},{threshold:0.05}).observe($('addBox'))}catch(e){}
 $('fab').onclick=()=>{$('amt').scrollIntoView({block:'center',behavior:'smooth'});$('amt').focus({preventScroll:true})};
 $('addBtn').onclick=async()=>{
   const a=parseFloat($('amt').value);if(!(a>0))return $('amt').focus();
@@ -383,8 +392,7 @@ $('exBtn').onclick=exportFile;
 $('imBtn').onclick=()=>$('imIn').click();
 $('imIn').onchange=e=>{if(e.target.files[0])importFile(e.target.files[0]);e.target.value=''};
 $('resetBtn').onclick=async()=>{
-  if(!await ask('😱','למחוק הכל?','כל החיובים והיעדים יימחקו.','כן, מחק','לא'))return;
-  if(!await ask('🥺','באמת באמת בטוח?','אי אפשר לחזור מזה: גם נקודות השחזור באפליקציה יימחקו. כדאי קודם לייצא גיבוי. גיבוי ב-GitHub לא יימחק.','כן, מחק הכל','עזוב, לא'))return;
+  if(!await askSteps([['😱','למחוק הכל?','כל החיובים והיעדים יימחקו.','כן, מחק','לא'],['🥺','באמת באמת בטוח?','אי אפשר לחזור מזה: גם נקודות השחזור באפליקציה יימחקו. כדאי קודם לייצא גיבוי. גיבוי ב-GitHub לא יימחק.','כן, מחק הכל','עזוב, לא']]))return;
   const th=S.theme;S=fresh();S.theme=th;ghVers=null;await kvSet('snaps',[]);await kvSet('latest',null);save();render();renderSettings();toast('התחלה חדשה 🌱')
 };
 
