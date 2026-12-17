@@ -154,7 +154,7 @@ label{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}
 <div id="toast"></div>
 
 <script>
-const KEY='budget-app-v1',WKEY='budget-wall',VER=9;
+const KEY='budget-app-v1',WKEY='budget-wall',VER=10;
 const THEMES={
  sunset:{n:'שקיעה',e:'🌅',p:['☀️','🪙'],v:{bg:'#fff0e3',ink:'#4a2a26',mute:'#936e64',ac:'#ff6b57',ac2:'#ffb347',soft:'#ffe0cc',card:'rgba(255,255,255,.9)',line:'#f3d6c3',on:'#fff'}},
  candy:{n:'סוכריה',e:'🍭',p:['🍬','💖'],v:{bg:'#ffe6f2',ink:'#4a1d3a',mute:'#98607f',ac:'#e8509a',ac2:'#ff9ac8',soft:'#ffd0e6',card:'rgba(255,255,255,.9)',line:'#f6c3dc',on:'#fff'}},
@@ -384,8 +384,8 @@ $('imBtn').onclick=()=>$('imIn').click();
 $('imIn').onchange=e=>{if(e.target.files[0])importFile(e.target.files[0]);e.target.value=''};
 $('resetBtn').onclick=async()=>{
   if(!await ask('😱','למחוק הכל?','כל החיובים והיעדים יימחקו.','כן, מחק','לא'))return;
-  if(!await ask('🥺','באמת באמת בטוח?','אי אפשר לחזור מזה. כדאי קודם לייצא גיבוי.','כן, מחק הכל','עזוב, לא'))return;
-  const th=S.theme;S=fresh();S.theme=th;save();render();renderSettings();toast('התחלה חדשה 🌱')
+  if(!await ask('🥺','באמת באמת בטוח?','אי אפשר לחזור מזה: גם נקודות השחזור באפליקציה יימחקו. כדאי קודם לייצא גיבוי. גיבוי ב-GitHub לא יימחק.','כן, מחק הכל','עזוב, לא'))return;
+  const th=S.theme;S=fresh();S.theme=th;ghVers=null;await kvSet('snaps',[]);await kvSet('latest',null);save();render();renderSettings();toast('התחלה חדשה 🌱')
 };
 
 /* ---------- GitHub backup ---------- */
