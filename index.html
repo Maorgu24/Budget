@@ -141,6 +141,7 @@ label{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}
   <h3>איפוס</h3>
   <button class="ghost" id="resetBtn">🗑️ מחק את כל הנתונים</button>
   <div class="row" style="margin-top:18px"><button class="main" id="sClose">סגור</button></div>
+  <p class="note" id="ver" style="text-align:center"></p>
 </dialog>
 
 <dialog id="edlg"><h2 id="edT" style="margin-top:0;display:block;background:none;padding:0"></h2><div id="edF"></div>
@@ -153,7 +154,7 @@ label{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}
 <div id="toast"></div>
 
 <script>
-const KEY='budget-app-v1',WKEY='budget-wall';
+const KEY='budget-app-v1',WKEY='budget-wall',VER=9;
 const THEMES={
  sunset:{n:'שקיעה',e:'🌅',p:['☀️','🪙'],v:{bg:'#fff0e3',ink:'#4a2a26',mute:'#936e64',ac:'#ff6b57',ac2:'#ffb347',soft:'#ffe0cc',card:'rgba(255,255,255,.9)',line:'#f3d6c3',on:'#fff'}},
  candy:{n:'סוכריה',e:'🍭',p:['🍬','💖'],v:{bg:'#ffe6f2',ink:'#4a1d3a',mute:'#98607f',ac:'#e8509a',ac2:'#ff9ac8',soft:'#ffd0e6',card:'rgba(255,255,255,.9)',line:'#f6c3dc',on:'#fff'}},
@@ -221,8 +222,9 @@ async function restoreSnap(i){
 /* ---------- dialogs ---------- */
 function ask(em,t,tx,ok='כן',no='ביטול'){return new Promise(res=>{
   $('cE').textContent=em;$('cT').textContent=t;$('cX').textContent=tx;$('cOk').textContent=ok;$('cNo').textContent=no;
-  const d=$('cdlg'),done=v=>{d.onclose=null;d.close();res(v)};
-  $('cOk').onclick=()=>done(true);$('cNo').onclick=()=>done(false);d.onclose=()=>res(false);d.showModal()})}
+  const d=$('cdlg');let ans=false;
+  d.onclose=()=>{d.onclose=null;res(ans)};
+  $('cOk').onclick=()=>{ans=true;d.close()};$('cNo').onclick=()=>{ans=false;d.close()};d.showModal()})}
 function openEdit(title,fields,onSave,onDel){
   $('edT').textContent=title;
   $('edF').innerHTML=fields.map(f=>`<label>${f.label}</label><input id="f_${f.k}" type="${f.type}" ${f.type==='number'?'inputmode="decimal"':''} value="${esc(f.val)}">`).join('');
@@ -353,7 +355,7 @@ function renderFileBox(){
 async function renderSettings(){
   $('sDaily').value=dailyOn(dayNum(today()))||'';$('sStart').value=S.start;$('sBack').checked=false;
   $('themes').innerHTML=Object.entries(THEMES).map(([k,t])=>`<button class="chip ${S.theme===k?'on':''}" onclick="setTheme('${k}')">${t.e} ${t.n}</button>`).join('');
-  $('wallRm').style.display=wall?'':'none';renderFileBox();renderGh();
+  $('wallRm').style.display=wall?'':'none';renderFileBox();renderGh();$('ver').textContent='גרסה '+VER;
   snapsCache=(await kvGet('snaps'))||[];
   $('snaps').innerHTML=snapsCache.length?'<p class="note">נקודות שחזור אוטומטיות:</p>'+snapsCache.map((s,i)=>({s,i})).reverse().map(({s,i})=>`<div class="snap"><span>${new Date(s.d+'T12:00').toLocaleDateString('he-IL',{day:'numeric',month:'numeric'})} · ${s.data.expenses.length} חיובים</span><button class="ghost" onclick="restoreSnap(${i})">שחזר</button></div>`).join(''):'';
 }
@@ -394,6 +396,7 @@ const lsGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
 const lsDel=k=>{try{localStorage.removeItem(k)}catch(e){}};
 const ghOkTime=()=>Number(lsGet(GOK))||0;
+const gf=()=>(gh&&gh.file)||GFILE;
 const ghOk=()=>!!gh&&Date.now()-ghOkTime()<3*864e5;
 const hash=t=>{let x=5381;for(let i=0;i<t.length;i++)x=((x<<5)+x+t.charCodeAt(i))|0;return x+':'+t.length};
 const b64e=t=>{const by=new TextEncoder().encode(t);let s='';for(let i=0;i<by.length;i+=8192)s+=String.fromCharCode(...by.subarray(i,i+8192));return btoa(s)};
@@ -411,10 +414,10 @@ async function ghPush(force){
   ghBusy=true;ghMsg='שומר…';renderGh();
   try{
     for(let tries=0;tries<2;tries++){
-      let sha;const g=await ghApi('/contents/'+GFILE);
+      let sha;const g=await ghApi('/contents/'+gf());
       if(g.ok)sha=(await g.json()).sha;else if(g.status!==404)throw g;
       const body={message:'backup '+new Date().toISOString().slice(0,16).replace('T',' '),content:b64e(txt)};if(sha)body.sha=sha;
-      const p=await ghApi('/contents/'+GFILE,{method:'PUT',keepalive:txt.length<30000,body:JSON.stringify(body)});
+      const p=await ghApi('/contents/'+gf(),{method:'PUT',keepalive:txt.length<30000,body:JSON.stringify(body)});
       if(p.ok){lsSet(GLAST,hs);lsSet(GOK,String(Date.now()));lsDel(GDIRTY);ghMsg='נשמר ✅';break}
       if((p.status===409||p.status===422)&&tries===0)continue;
       throw p;
@@ -424,9 +427,10 @@ async function ghPush(force){
 }
 async function ghConnect(){
   const repo=$('ghRepo').value.trim().replace(/^https?:\/\/github\.com\//,'').replace(/\.git$/,'').replace(/\/$/,''),token=$('ghTok').value.trim();
-  ghDraft={repo,token};
+  const file=($('ghFile').value.trim()||GFILE);ghDraft={repo,token,file};
   if(!/^[\w.-]+\/[\w.-]+$/.test(repo)||!token){ghMsg='כתוב שם בצורה שם-משתמש/שם-repository והדבק טוקן';return renderGh()}
-  gh={repo,token};ghMsg='בודק…';renderGh();
+  if(!/^[\w.-]+\.json$/.test(file)){ghMsg='שם הקובץ צריך להיות באנגלית ולהסתיים ב-.json';return renderGh()}
+  gh={repo,token,file};ghMsg='בודק…';renderGh();
   try{
     const r=await ghApi('');
     if(!r.ok){gh=null;ghMsg=ghErr(r);return renderGh()}
@@ -442,13 +446,13 @@ async function ghDisc(){
   gh=null;ghVers=null;ghMsg='';[GKEY,GOK,GLAST,GDIRTY].forEach(lsDel);renderGh()
 }
 async function ghVersions(){
-  try{const r=await ghApi('/commits?path='+GFILE+'&per_page=15');if(!r.ok){ghMsg=ghErr(r);return renderGh()}
+  try{const r=await ghApi('/commits?path='+gf()+'&per_page=15');if(!r.ok){ghMsg=ghErr(r);return renderGh()}
     ghVers=(await r.json()).map(c=>({sha:c.sha,d:c.commit.author.date}))}catch(e){ghMsg='אין חיבור לאינטרנט'}
   renderGh()
 }
 async function ghRestore(sha){
   try{
-    const r=await ghApi('/contents/'+GFILE+(sha?'?ref='+sha:''));
+    const r=await ghApi('/contents/'+gf()+(sha?'?ref='+sha:''));
     if(!r.ok){ghMsg=ghErr(r);return renderGh()}
     const d=JSON.parse(b64d((await r.json()).content)),x=d.data||d;
     if(!x||typeof x.base!=='number'||!Array.isArray(x.expenses))throw 0;
@@ -458,9 +462,9 @@ async function ghRestore(sha){
 }
 function renderGh(){
   const b=$('ghBox');if(!b)return;
-  if(!gh){b.innerHTML=`<label>שם ה-repository</label><input id="ghRepo" dir="ltr" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="username/budget-backup" value="${esc(ghDraft.repo)}"><label>טוקן</label><input id="ghTok" type="password" dir="ltr" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="github_pat_..." value="${esc(ghDraft.token)}">${ghMsg?`<p class="ghmsg" id="ghMsgEl">${esc(ghMsg)}</p>`:''}<div class="row" style="margin-top:10px"><button class="main" onclick="ghConnect()" ${ghMsg==='בודק…'?'disabled':''}>חבר ובדוק</button></div>`;const m=$('ghMsgEl');if(m&&m.scrollIntoView)m.scrollIntoView({block:'nearest'});return}
+  if(!gh){b.innerHTML=`<label>שם ה-repository</label><input id="ghRepo" dir="ltr" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="username/budget-backup" value="${esc(ghDraft.repo)}"><label>טוקן</label><input id="ghTok" type="password" dir="ltr" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="github_pat_..." value="${esc(ghDraft.token)}"><label>שם קובץ הגיבוי</label><input id="ghFile" dir="ltr" autocapitalize="off" autocorrect="off" spellcheck="false" value="${esc(ghDraft.file||GFILE)}">${ghMsg?`<p class="ghmsg" id="ghMsgEl">${esc(ghMsg)}</p>`:''}<div class="row" style="margin-top:10px"><button class="main" onclick="ghConnect()" ${ghMsg==='בודק…'?'disabled':''}>חבר ובדוק</button></div>`;const m=$('ghMsgEl');if(m&&m.scrollIntoView)m.scrollIntoView({block:'nearest'});return}
   const t=ghOkTime();
-  b.innerHTML=`<p class="note">☁️ מחובר ל-<bdi dir="ltr">${esc(gh.repo)}</bdi><br>${esc(ghMsg)}${t?` · גיבוי אחרון: ${ghTime(t)}`:''}</p><div class="row"><button class="ghost" style="flex:1" onclick="ghPush(true)">גבה עכשיו</button><button class="ghost" style="flex:1" onclick="ghVersions()">גרסאות</button><button class="ghost" onclick="ghDisc()">נתק</button></div>`+(ghVers?(ghVers.length?ghVers.map(v=>`<div class="snap"><span>${ghTime(v.d)}</span><button class="ghost" onclick="ghRestore('${v.sha}')">שחזר</button></div>`).join(''):'<p class="note">אין גרסאות</p>'):'');
+  b.innerHTML=`<p class="note">☁️ מחובר ל-<bdi dir="ltr">${esc(gh.repo)} · ${esc(gf())}</bdi><br>${esc(ghMsg)}${t?` · גיבוי אחרון: ${ghTime(t)}`:''}</p><div class="row"><button class="ghost" style="flex:1" onclick="ghPush(true)">גבה עכשיו</button><button class="ghost" style="flex:1" onclick="ghVersions()">גרסאות</button><button class="ghost" onclick="ghDisc()">נתק</button></div>`+(ghVers?(ghVers.length?ghVers.map(v=>`<div class="snap"><span>${ghTime(v.d)}</span><button class="ghost" onclick="ghRestore('${v.sha}')">שחזר</button></div>`).join(''):'<p class="note">אין גרסאות</p>'):'');
 }
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&gh&&lsGet(GDIRTY)){clearTimeout(ghTimer);ghPush()}});
 
