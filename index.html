@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>התקציב שלי</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#ff6b57" id="tc">
+<meta name="theme-color" content="#ffffff" id="tc">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -76,6 +76,8 @@ label{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}
 .cf{position:fixed;top:-40px;z-index:98;pointer-events:none;animation:fall 2.4s ease-in forwards}
 @keyframes fall{to{transform:translateY(112vh) rotate(360deg)}}
 .ghmsg{background:var(--soft);border-radius:12px;padding:10px 12px;margin:10px 0 0;font-size:14px;font-weight:600}
+dialog:focus{outline:none}
+.game:empty{display:none}
 </style>
 </head>
 <body>
@@ -113,7 +115,7 @@ label{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}
 <p class="note" style="text-align:center">לחיצה על חיוב או יעד פותחת עריכה</p>
 </main>
 
-<dialog id="dlg">
+<dialog id="dlg" tabindex="-1">
   <h2 style="margin-top:0;display:block;background:none;padding:0">הגדרות ⚙️</h2>
   <h3>תקציב</h3>
   <label>תקציב יומי (₪)</label><input id="sDaily" type="number" inputmode="decimal">
@@ -154,7 +156,7 @@ label{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}
 <div id="toast"></div>
 
 <script>
-const KEY='budget-app-v1',WKEY='budget-wall',VER=12;
+const KEY='budget-app-v1',WKEY='budget-wall',VER=13;
 const THEMES={
  sunset:{n:'שקיעה',e:'🌅',p:['☀️','🪙'],v:{bg:'#fff0e3',ink:'#4a2a26',mute:'#936e64',ac:'#ff6b57',ac2:'#ffb347',soft:'#ffe0cc',card:'rgba(255,255,255,.9)',line:'#f3d6c3',on:'#fff'}},
  candy:{n:'סוכריה',e:'🍭',p:['🍬','💖'],v:{bg:'#ffe6f2',ink:'#4a1d3a',mute:'#98607f',ac:'#e8509a',ac2:'#ff9ac8',soft:'#ffd0e6',card:'rgba(255,255,255,.9)',line:'#f6c3dc',on:'#fff'}},
@@ -369,7 +371,7 @@ async function renderSettings(){
   $('snaps').innerHTML=snapsCache.length?'<p class="note">נקודות שחזור אוטומטיות:</p>'+snapsCache.map((s,i)=>({s,i})).reverse().map(({s,i})=>`<div class="snap"><span>${new Date(s.d+'T12:00').toLocaleDateString('he-IL',{day:'numeric',month:'numeric'})} · ${s.data.expenses.length} חיובים</span><button class="ghost" onclick="restoreSnap(${i})">שחזר</button></div>`).join(''):'';
 }
 window.setTheme=k=>{S.theme=k;save();applyTheme();renderSettings()};
-$('setBtn').onclick=()=>{renderSettings();$('dlg').showModal()};
+$('setBtn').onclick=()=>{renderSettings();const d=$('dlg');d.showModal();d.focus();const a=document.activeElement;if(a&&a!==d&&a.blur)a.blur()};
 $('sClose').onclick=()=>$('dlg').close();
 $('sSave').onclick=async()=>{
   const d=parseFloat($('sDaily').value);if(!(d>0))return $('sDaily').focus();
