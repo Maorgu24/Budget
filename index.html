@@ -78,6 +78,15 @@ label{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}
 .ghmsg{background:var(--soft);border-radius:12px;padding:10px 12px;margin:10px 0 0;font-size:14px;font-weight:600}
 dialog:focus{outline:none}
 .game:empty{display:none}
+.gh{background:var(--card);border:2px solid var(--ac);border-radius:24px;padding:16px;margin-top:12px;text-align:center}
+.gh-t{font-size:20px;font-weight:800;color:var(--ac)}
+.gh-n{display:flex;justify-content:space-between;font-weight:700;font-size:16px;margin:12px 0 8px}
+.gh-row{display:flex;align-items:center;gap:10px}.gh-row .bar{flex:1;margin:0;height:12px}.gh-row b{font-size:14px}
+.gh-big{font-size:28px;font-weight:800;margin:12px 0 2px}
+.gh-sub{color:var(--mute);font-size:14px}
+.gh-pep{margin-top:8px;font-weight:700}
+.gh small{display:block;color:var(--mute);margin-top:8px}
+.gh .main{margin-top:10px}
 </style>
 </head>
 <body>
@@ -85,11 +94,12 @@ dialog:focus{outline:none}
 <header><h1>התקציב שלי 🪙</h1><button class="ghost" id="setBtn">⚙️ הגדרות</button></header>
 
 <section class="hero">
-  <p>זמין לך עכשיו</p>
+  <p>החיסכון שלך</p>
   <div class="big" id="pool"></div>
   <p id="poolMsg"></p>
   <div id="mg"></div>
 </section>
+<section id="goalHero"></section>
 <div id="bk"></div>
 <section class="game" id="game"></section>
 <section class="periods" id="periods"></section>
@@ -122,6 +132,7 @@ dialog:focus{outline:none}
   <label>תאריך התחלה</label><input id="sStart" type="date">
   <label class="chk"><input type="checkbox" id="sBack"> החל גם על הימים שעברו (לתיקון טעות)</label>
   <p class="note">בלי הסימון, התקציב החדש תקף מהיום והעבר נשאר כמו שהיה.</p>
+  <p class="note">חיוב שגדול מהתקציב היומי יורד מהחיסכון ולא מ"היום". חיוב קטן יורד מהיום, ומה שנשאר בסוף היום נכנס לחיסכון.</p>
   <button class="main" id="sSave">שמור</button>
 
   <h3>מראה 🎨</h3>
@@ -156,7 +167,7 @@ dialog:focus{outline:none}
 <div id="toast"></div>
 
 <script>
-const KEY='budget-app-v1',WKEY='budget-wall',VER=15;
+const KEY='budget-app-v1',WKEY='budget-wall',VER=16;
 const THEMES={
  sunset:{n:'שקיעה',e:'🌅',p:['☀️','🪙'],v:{bg:'#fff0e3',ink:'#4a2a26',mute:'#936e64',ac:'#ff6b57',ac2:'#ffb347',soft:'#ffe0cc',card:'rgba(255,255,255,.9)',line:'#f3d6c3',on:'#fff'}},
  candy:{n:'סוכריה',e:'🍭',p:['🍬','💖'],v:{bg:'#ffe6f2',ink:'#4a1d3a',mute:'#98607f',ac:'#e8509a',ac2:'#ff9ac8',soft:'#ffd0e6',card:'rgba(255,255,255,.9)',line:'#f6c3dc',on:'#fff'}},
@@ -247,8 +258,25 @@ function openEdit(title,fields,onSave,onDel){
 function dailyOn(n){let v=S.base;for(const c of S.changes)if(dayNum(c.from)<=n)v=c.daily;return v}
 const budgetSum=(a,b)=>{let t=0;for(let n=a;n<=b;n++)t+=dailyOn(n);return t};
 const spentAll=()=>S.expenses.reduce((a,e)=>a+e.amount,0);
-function pool(){const s=dayNum(S.start),t=dayNum(today());return(s>t?0:budgetSum(s,t))-spentAll()}
-function spentSince(k){const t=dayNum(today());return S.expenses.filter(e=>{const n=dayNum(e.date);return n<=t&&n>t-k}).reduce((a,e)=>a+e.amount,0)}
+/* Day by day: savings carried from earlier days vs. today's allowance.
+   A charge bigger than the day's allowance is paid from savings and leaves "today" untouched;
+   smaller charges come out of today, and anything above today's allowance spills into savings. */
+function sim(){
+  const t=dayNum(today()),s=dayNum(S.start),from=Math.min(s,t),byDay={};
+  for(const e of S.expenses){const d=Math.min(t,Math.max(from,dayNum(e.date)));(byDay[d]||(byDay[d]=[])).push(e.amount)}
+  let carry=0,sav=0,left=0;const charged={};
+  for(let d=from;d<=t;d++){
+    const a=d>=s?dailyOn(d):0;let big=0,small=0;
+    for(const x of (byDay[d]||[])){if(x>a)big+=x;else small+=x}
+    const pos=Math.max(carry,0),debt=Math.max(-carry,0),payS=Math.min(big,pos);
+    left=a-debt-small-(big-payS);
+    let payS2=0;
+    if(left<0){payS2=Math.min(-left,pos-payS);left+=payS2}
+    sav=pos-payS-payS2;charged[d]=big+small-payS-payS2;carry=sav+left;
+  }
+  return{total:carry,sav,left,charged};
+}
+function pool(){return sim().total}
 const addDays=n=>{const d=new Date();d.setDate(d.getDate()+n);return d.toLocaleDateString('he-IL',{weekday:'long',day:'numeric',month:'numeric'})};
 const LINES=['התקציב מצטבר בשבילך כל יום 🌱','כל שקל שלא בזבזת מחכה לך ✨','יום טוב! אפשר לקנות משהו קטן או לחסוך 😎'];
 
@@ -271,12 +299,14 @@ function loadWall(file){
 
 /* ---------- render ---------- */
 function render(){
-  const p=pool(),t=dayNum(today()),cur=dailyOn(t);
-  $('pool').innerHTML=fmt(p);
-  $('poolMsg').textContent=!S.base?'קבע תקציב יומי בהגדרות':p>=0?LINES[t%3]:`בעוד ${Math.ceil(-p/cur)} ימים חוזרים לפלוס, בלי לחץ 💛`;
+  const m=sim(),p=m.total,t=dayNum(today()),cur=dailyOn(t);
+  $('pool').innerHTML=fmt(m.sav);
+  $('poolMsg').textContent=!S.base?'קבע תקציב יומי בהגדרות':p>=0?LINES[t%3]:`${Math.ceil(-p/cur)===1?'מחר':'בעוד '+Math.ceil(-p/cur)+' ימים'} חוזרים לפלוס, בלי לחץ 💛`;
+  $('mg').innerHTML=S.base?`<div class="mg">היום עוד ${fmt(Math.max(0,m.left))} · סה״כ זמין ${fmt(Math.max(0,p))}</div>`:'';
   $('periods').innerHTML=[['היום',1],['שבוע',7],['חודש',30]].map(([n,k])=>{
-    const b=budgetSum(t-k+1,t),s=spentSince(k),pc=b?Math.max(0,Math.min(100,100-s/b*100)):0;
-    return`<div class="p"><b>${n}</b><div class="v">${fmt(Math.max(0,b-s))}</div><small>מתוך ${fmt(b)}</small><div class="bar"><i style="width:${pc}%"></i></div></div>`}).join('');
+    const b=budgetSum(t-k+1,t);let cs=0;for(let d=t-k+1;d<=t;d++)cs+=m.charged[d]||0;
+    const rem=k===1?m.left:b-cs,pc=b?Math.max(0,Math.min(100,rem/b*100)):0;
+    return`<div class="p"><b>${n}</b><div class="v">${fmt(Math.max(0,rem))}</div><small>מתוך ${fmt(b)}</small><div class="bar"><i style="width:${pc}%"></i></div></div>`}).join('');
   $('goals').innerHTML=S.goals.length?[...S.goals].sort((a,b)=>(b.main?1:0)-(a.main?1:0)).map(g=>{
     const ok=p>=g.price,miss=g.price-p,days=Math.ceil(miss/(cur||1)),pc=Math.max(0,Math.min(100,p/g.price*100));
     return`<div class="goal"><div class="top"><span>${g.main?'⭐ ':''}${esc(g.name)}</span><span>${fmt(g.price)}</span></div><div class="bar"><i style="width:${pc}%"></i></div>
@@ -302,7 +332,7 @@ function dailyGreet(){
   const y=dayNum(t)-1;if(y<dayNum(S.start))return;
   const sp=S.expenses.filter(e=>dayNum(e.date)===y).reduce((a,e)=>a+e.amount,0);
   if(sp===0)queue.push(`אתמול לא הוצאת כלום, ${f0(dailyOn(y))} נכנסו לקופה 💰`);
-  else if(sp<=dailyOn(y))queue.push('אתמול נשארת בתוך התקציב, כל הכבוד 👏');
+  else if((sim().charged[y]||0)<=dailyOn(y))queue.push('אתמול נשארת בתוך התקציב, כל הכבוד 👏');
 }
 function checkRewards(){
   if(!S.base)return;
@@ -313,10 +343,24 @@ function checkRewards(){
   if(party){confetti();party=false}
   if(queue.length){const q=queue.join(' · ');queue=[];setTimeout(()=>toast(q),1200)}
 }
+function renderGoalHero(p,cur){
+  const el=$('goalHero');if(!el)return;
+  if(!S.goals.length){el.innerHTML='';return}
+  const g=S.goals.find(x=>x.main)||[...S.goals].sort((a,b)=>a.price-b.price)[0];
+  const ok=p>=g.price,miss=Math.max(0,g.price-p),pc=Math.max(0,Math.min(100,p/g.price*100)),days=cur>0?Math.ceil(miss/cur):null;
+  const pep=pc>=75?'כמעט שם, עוד טיפה! 🤩':pc>=50?'כבר יותר ממחצית הדרך! 🔥':pc>=25?'בדרך הנכונה, ממשיכים 🚀':'כל יום קטן מקרב אותך 💪';
+  const n=S.goals.length-1;
+  el.innerHTML=`<div class="gh"><div class="gh-t">🎯 יש לך יעד להגיע אליו!</div>
+    <div class="gh-n"><span>${esc(g.name)}</span><span>${fmt(g.price)}</span></div>
+    <div class="gh-row"><div class="bar"><i style="width:${pc}%"></i></div><b>${Math.floor(pc)}%</b></div>
+    ${ok?`<div class="gh-big">אפשר לקנות עכשיו! 🎉</div><button class="main" onclick="buy('${g.id}')">קניתי 🛍️</button>`
+    :days===null?'<div class="gh-sub" style="margin-top:12px">קבע תקציב יומי בהגדרות כדי לראות מתי תגיע ליעד</div>'
+    :`<div class="gh-big">${days===1?'עוד יום אחד':`עוד ${days} ימים`}</div><div class="gh-sub">חסרים ${fmt(miss)} · ${addDays(days)}</div><div class="gh-pep">${pep}</div>`}
+    ${n>0?`<small>ועוד ${n} ${n===1?'יעד':'יעדים'} למטה</small>`:''}</div>`;
+}
 function renderExtras(p,cur){
   checkRewards();
-  const mg=S.goals.find(g=>g.main);
-  $('mg').innerHTML=mg?(()=>{const ok=p>=mg.price,d=Math.ceil((mg.price-p)/(cur||1)),pc=Math.max(0,Math.min(100,p/mg.price*100));return`<div class="mg"><div>⭐ ${esc(mg.name)} · ${ok?'אפשר לקנות!':`עוד ${d} ימים`}</div><div class="bar"><i style="width:${pc}%"></i></div></div>`})():'';
+  renderGoalHero(p,cur);
   if(!S.base)$('game').innerHTML='';
   else{
     const st=streak(),next=MILES.find(m=>m[0]>st),prev=[...MILES].reverse().find(m=>m[0]<=st),from=prev?prev[0]:0,pc=next?(st-from)/(next[0]-from)*100:100;
