@@ -132,7 +132,7 @@ dialog:focus{outline:none}
   <label>תאריך התחלה</label><input id="sStart" type="date">
   <label class="chk"><input type="checkbox" id="sBack"> החל גם על הימים שעברו (לתיקון טעות)</label>
   <p class="note">בלי הסימון, התקציב החדש תקף מהיום והעבר נשאר כמו שהיה.</p>
-  <p class="note">חיוב שגדול מהתקציב היומי יורד מהחיסכון ולא מ"היום". חיוב קטן יורד מהיום, ומה שנשאר בסוף היום נכנס לחיסכון.</p>
+  <p class="note">כל חיוב יורד קודם מהחיסכון. רק אם החיסכון לא מספיק, השאר יורד מ"היום". מה שלא נוצל בסוף היום נכנס לחיסכון.</p>
   <button class="main" id="sSave">שמור</button>
 
   <h3>מראה 🎨</h3>
@@ -167,7 +167,7 @@ dialog:focus{outline:none}
 <div id="toast"></div>
 
 <script>
-const KEY='budget-app-v1',WKEY='budget-wall',VER=16;
+const KEY='budget-app-v1',WKEY='budget-wall',VER=17;
 const THEMES={
  sunset:{n:'שקיעה',e:'🌅',p:['☀️','🪙'],v:{bg:'#fff0e3',ink:'#4a2a26',mute:'#936e64',ac:'#ff6b57',ac2:'#ffb347',soft:'#ffe0cc',card:'rgba(255,255,255,.9)',line:'#f3d6c3',on:'#fff'}},
  candy:{n:'סוכריה',e:'🍭',p:['🍬','💖'],v:{bg:'#ffe6f2',ink:'#4a1d3a',mute:'#98607f',ac:'#e8509a',ac2:'#ff9ac8',soft:'#ffd0e6',card:'rgba(255,255,255,.9)',line:'#f6c3dc',on:'#fff'}},
@@ -258,21 +258,16 @@ function openEdit(title,fields,onSave,onDel){
 function dailyOn(n){let v=S.base;for(const c of S.changes)if(dayNum(c.from)<=n)v=c.daily;return v}
 const budgetSum=(a,b)=>{let t=0;for(let n=a;n<=b;n++)t+=dailyOn(n);return t};
 const spentAll=()=>S.expenses.reduce((a,e)=>a+e.amount,0);
-/* Day by day: savings carried from earlier days vs. today's allowance.
-   A charge bigger than the day's allowance is paid from savings and leaves "today" untouched;
-   smaller charges come out of today, and anything above today's allowance spills into savings. */
+/* Day by day: every charge comes out of savings (carried from earlier days) first;
+   only what savings can't cover is taken from today's allowance. */
 function sim(){
   const t=dayNum(today()),s=dayNum(S.start),from=Math.min(s,t),byDay={};
-  for(const e of S.expenses){const d=Math.min(t,Math.max(from,dayNum(e.date)));(byDay[d]||(byDay[d]=[])).push(e.amount)}
+  for(const e of S.expenses){const d=Math.min(t,Math.max(from,dayNum(e.date)));byDay[d]=(byDay[d]||0)+e.amount}
   let carry=0,sav=0,left=0;const charged={};
   for(let d=from;d<=t;d++){
-    const a=d>=s?dailyOn(d):0;let big=0,small=0;
-    for(const x of (byDay[d]||[])){if(x>a)big+=x;else small+=x}
-    const pos=Math.max(carry,0),debt=Math.max(-carry,0),payS=Math.min(big,pos);
-    left=a-debt-small-(big-payS);
-    let payS2=0;
-    if(left<0){payS2=Math.min(-left,pos-payS);left+=payS2}
-    sav=pos-payS-payS2;charged[d]=big+small-payS-payS2;carry=sav+left;
+    const a=d>=s?dailyOn(d):0,tot=byDay[d]||0,pos=Math.max(carry,0),debt=Math.max(-carry,0);
+    const payS=Math.min(tot,pos),rest=tot-payS;
+    left=a-debt-rest;sav=pos-payS;charged[d]=rest;carry=sav+left;
   }
   return{total:carry,sav,left,charged};
 }
