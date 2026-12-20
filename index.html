@@ -87,6 +87,8 @@ dialog:focus{outline:none}
 .gh-pep{margin-top:8px;font-weight:700}
 .gh small{display:block;color:var(--mute);margin-top:8px}
 .gh .main{margin-top:10px}
+.debtbtn{font:inherit;font-weight:700;color:inherit;background:#ffffff30;border:0;border-radius:14px;padding:8px 14px;cursor:pointer}
+.debtrow{margin-top:8px;font-weight:700;background:#ffffff20;border-radius:12px;padding:8px 12px}
 </style>
 </head>
 <body>
@@ -167,7 +169,7 @@ dialog:focus{outline:none}
 <div id="toast"></div>
 
 <script>
-const KEY='budget-app-v1',WKEY='budget-wall',VER=17;
+const KEY='budget-app-v1',WKEY='budget-wall',VER=18;
 const THEMES={
  sunset:{n:'שקיעה',e:'🌅',p:['☀️','🪙'],v:{bg:'#fff0e3',ink:'#4a2a26',mute:'#936e64',ac:'#ff6b57',ac2:'#ffb347',soft:'#ffe0cc',card:'rgba(255,255,255,.9)',line:'#f3d6c3',on:'#fff'}},
  candy:{n:'סוכריה',e:'🍭',p:['🍬','💖'],v:{bg:'#ffe6f2',ink:'#4a1d3a',mute:'#98607f',ac:'#e8509a',ac2:'#ff9ac8',soft:'#ffd0e6',card:'rgba(255,255,255,.9)',line:'#f6c3dc',on:'#fff'}},
@@ -296,7 +298,10 @@ function loadWall(file){
 function render(){
   const m=sim(),p=m.total,t=dayNum(today()),cur=dailyOn(t);
   $('pool').innerHTML=fmt(m.sav);
-  $('poolMsg').textContent=!S.base?'קבע תקציב יומי בהגדרות':p>=0?LINES[t%3]:`${Math.ceil(-p/cur)===1?'מחר':'בעוד '+Math.ceil(-p/cur)+' ימים'} חוזרים לפלוס, בלי לחץ 💛`;
+  if(p>=0)debtOpen=false;
+  if(!S.base||p>=0)$('poolMsg').textContent=!S.base?'קבע תקציב יומי בהגדרות':LINES[t%3];
+  else{const dd=Math.ceil(-p/cur);$('poolMsg').innerHTML=`<button type="button" class="debtbtn" id="debtBtn" aria-expanded="${debtOpen}">${dd===1?'מחר':'בעוד '+dd+' ימים'} חוזרים לפלוס, בלי לחץ 💛 <span>${debtOpen?'▴':'▾'}</span></button>${debtOpen?`<div class="debtrow">המינוס כרגע: ${fmt(-p)}</div>`:''}`;
+    $('debtBtn').onclick=()=>{debtOpen=!debtOpen;render()}}
   $('mg').innerHTML=S.base?`<div class="mg">היום עוד ${fmt(Math.max(0,m.left))} · סה״כ זמין ${fmt(Math.max(0,p))}</div>`:'';
   $('periods').innerHTML=[['היום',1],['שבוע',7],['חודש',30]].map(([n,k])=>{
     const b=budgetSum(t-k+1,t);let cs=0;for(let d=t-k+1;d<=t;d++)cs+=m.charged[d]||0;
@@ -317,7 +322,7 @@ function render(){
 /* ---------- game, main goal, quick add ---------- */
 const MILES=[[3,'🌱','נבט'],[7,'🌟','כוכב'],[14,'🏅','מדליה'],[30,'👑','כתר'],[60,'💎','יהלום'],[100,'🚀','רקטה']];
 const PRAISE=['נוסף ✅ עדיין בפלוס 💪','נוסף ✅ ניהול מעולה 😎','נוסף ✅ יפה!'];
-let queue=[],favList=[],party=false;
+let queue=[],favList=[],party=false,debtOpen=false;
 const praise=()=>pool()>=0?PRAISE[Math.floor(Math.random()*PRAISE.length)]:'נוסף ✅ בלי לחץ, מתאזנים בהמשך 💛';
 function dayPool(n){const s=dayNum(S.start);if(n<s)return 0;let sp=0;for(const e of S.expenses)if(dayNum(e.date)<=n)sp+=e.amount;return budgetSum(s,n)-sp}
 function streak(){const t=dayNum(today()),s=dayNum(S.start);let c=0;for(let n=t;n>=s;n--){if(dayPool(n)>=0)c++;else break}return c}
