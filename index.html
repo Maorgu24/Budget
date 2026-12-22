@@ -89,6 +89,7 @@ dialog:focus{outline:none}
 .gh .main{margin-top:10px}
 .debtbtn{font:inherit;font-weight:700;color:inherit;background:#ffffff30;border:0;border-radius:14px;padding:8px 14px;cursor:pointer}
 .debtrow{margin-top:8px;font-weight:700;background:#ffffff20;border-radius:12px;padding:8px 12px}
+.ia{display:flex;align-items:center;gap:8px;white-space:nowrap}.ia button{width:auto;flex:none;padding:5px 9px;font-size:15px}
 </style>
 </head>
 <body>
@@ -169,7 +170,7 @@ dialog:focus{outline:none}
 <div id="toast"></div>
 
 <script>
-const KEY='budget-app-v1',WKEY='budget-wall',VER=18;
+const KEY='budget-app-v1',WKEY='budget-wall',VER=19;
 const THEMES={
  sunset:{n:'שקיעה',e:'🌅',p:['☀️','🪙'],v:{bg:'#fff0e3',ink:'#4a2a26',mute:'#936e64',ac:'#ff6b57',ac2:'#ffb347',soft:'#ffe0cc',card:'rgba(255,255,255,.9)',line:'#f3d6c3',on:'#fff'}},
  candy:{n:'סוכריה',e:'🍭',p:['🍬','💖'],v:{bg:'#ffe6f2',ink:'#4a1d3a',mute:'#98607f',ac:'#e8509a',ac2:'#ff9ac8',soft:'#ffd0e6',card:'rgba(255,255,255,.9)',line:'#f6c3dc',on:'#fff'}},
@@ -248,11 +249,11 @@ function askSteps(steps){return new Promise(res=>{
   $('cOk').onclick=()=>{if(Date.now()-t<300)return;if(i<steps.length-1){i++;show()}else{ans=true;d.close()}};
   $('cNo').onclick=()=>{ans=false;d.close()};
   d.showModal()})}
-function openEdit(title,fields,onSave,onDel){
-  $('edT').textContent=title;
+function openEdit(title,fields,onSave,onDel,saveLabel){
+  $('edT').textContent=title;$('edS').textContent=saveLabel||'שמור';$('edD').style.display=onDel?'':'none';
   $('edF').innerHTML=fields.map(f=>`<label>${f.label}</label><input id="f_${f.k}" type="${f.type}" ${f.type==='number'?'inputmode="decimal"':''} value="${esc(f.val)}">`).join('');
   $('edS').onclick=async()=>{const v={};fields.forEach(f=>v[f.k]=$('f_'+f.k).value);if(await onSave(v)!==false)$('edlg').close()};
-  $('edD').onclick=async()=>{if(await onDel())$('edlg').close()};
+  $('edD').onclick=async()=>{if(onDel&&await onDel())$('edlg').close()};
   $('edC').onclick=()=>$('edlg').close();$('edlg').showModal()
 }
 
@@ -311,9 +312,9 @@ function render(){
     const ok=p>=g.price,miss=g.price-p,days=Math.ceil(miss/(cur||1)),pc=Math.max(0,Math.min(100,p/g.price*100));
     return`<div class="goal"><div class="top"><span>${g.main?'⭐ ':''}${esc(g.name)}</span><span>${fmt(g.price)}</span></div><div class="bar"><i style="width:${pc}%"></i></div>
     <p>${ok?'<span class="ok">אפשר לקנות עכשיו! 🎉</span>':`חסרים ${fmt(miss)}. אפשר לקנות בעוד ${days} ימים, ב${addDays(days)}`}</p>
-    <div class="acts">${ok?`<button class="main" onclick="buy('${g.id}')">קניתי 🛍️</button>`:''}<button class="ghost" onclick="setMain('${g.id}')">${g.main?'⭐ עיקרי':'☆ עיקרי'}</button><button class="ghost" onclick="editGoal('${g.id}')">✏️ עריכה</button></div></div>`}).join(''):'<div class="box empty">עוד אין יעדים. הוסף משהו שבא לך 💭</div>';
+    <div class="acts"><button class="${ok?'main':'ghost'}" onclick="buy('${g.id}')">קניתי 🛍️</button><button class="ghost" onclick="setMain('${g.id}')">${g.main?'⭐ עיקרי':'☆ עיקרי'}</button><button class="ghost" onclick="editGoal('${g.id}')">✏️ עריכה</button></div></div>`}).join(''):'<div class="box empty">עוד אין יעדים. הוסף משהו שבא לך 💭</div>';
   const ex=[...S.expenses].sort((a,b)=>b.date.localeCompare(a.date)||b.id.localeCompare(a.id));
-  $('hist').innerHTML=ex.length?ex.map(e=>`<div class="item" onclick="editEx('${e.id}')"><div>${esc(e.note||'חיוב')}<small>${new Date(e.date+'T12:00').toLocaleDateString('he-IL',{day:'numeric',month:'numeric',year:'numeric'})}</small></div><div>${fmt(e.amount)} ✏️</div></div>`).join(''):'<div class="empty">עוד אין חיובים. מצוין, התקציב רק גדל 🌱</div>';
+  $('hist').innerHTML=ex.length?ex.map(e=>`<div class="item" onclick="editEx('${e.id}')"><div>${esc(e.note||'חיוב')}<small>${new Date(e.date+'T12:00').toLocaleDateString('he-IL',{day:'numeric',month:'numeric',year:'numeric'})}</small></div><div class="ia">${fmt(e.amount)} ✏️<button type="button" class="ghost" aria-label="מחק חיוב" onclick="event.stopPropagation();delEx('${e.id}')">🗑️</button></div></div>`).join(''):'<div class="empty">עוד אין חיובים. מצוין, התקציב רק גדל 🌱</div>';
   const days=S.lastExport?dayNum(today())-dayNum(S.lastExport):null;
   $('bk').innerHTML=!ghOk()&&((days===null&&S.expenses.length>=5)||(days!==null&&days>=7))?`<div class="banner"><span>💾 ${days===null?'עוד לא ייצאת גיבוי לקובץ':`עברו ${days} ימים מהגיבוי האחרון לקובץ`}</span><button class="ghost" onclick="exportFile()">גבה עכשיו</button></div>`:'';
   renderExtras(p,cur);
@@ -336,11 +337,12 @@ function dailyGreet(){
 }
 function checkRewards(){
   if(!S.base)return;
-  const st=streak(),old=S.best||0,p=pool();let ch=false;
+  const st=streak(),old=S.best||0,p=pool();let ch=false;const cele=[];
   if(st>old){const m=[...MILES].reverse().find(m=>m[0]>old&&m[0]<=st);S.best=st;ch=true;if(m){queue.push(`${m[1]} קיבלת ${m[2]}! ${m[0]} ימים ברצף 🎉`);party=true}}
-  S.goals.forEach(g=>{const r=p>=g.price;if(r&&!g.ready){g.ready=true;ch=true;party=true;queue.push(`אפשר לקנות: ${g.name} 🎉`)}else if(!r&&g.ready){g.ready=false;ch=true}});
+  S.goals.forEach(g=>{const r=p>=g.price;if(r&&!g.ready){g.ready=true;ch=true;party=true;cele.push(g.id)}else if(!r&&g.ready){g.ready=false;ch=true}});
   if(ch)save();
   if(party){confetti();party=false}
+  cele.forEach(id=>celebrateGoal(id));
   if(queue.length){const q=queue.join(' · ');queue=[];setTimeout(()=>toast(q),1200)}
 }
 function renderGoalHero(p,cur){
@@ -353,11 +355,16 @@ function renderGoalHero(p,cur){
   el.innerHTML=`<div class="gh"><div class="gh-t">🎯 יש לך יעד להגיע אליו!</div>
     <div class="gh-n"><span>${esc(g.name)}</span><span>${fmt(g.price)}</span></div>
     <div class="gh-row"><div class="bar"><i style="width:${pc}%"></i></div><b>${Math.floor(pc)}%</b></div>
-    ${ok?`<div class="gh-big">אפשר לקנות עכשיו! 🎉</div><button class="main" onclick="buy('${g.id}')">קניתי 🛍️</button>`
+    ${ok?`<div class="gh-big">אפשר לקנות עכשיו! 🎉</div>`
     :days===null?'<div class="gh-sub" style="margin-top:12px">קבע תקציב יומי בהגדרות כדי לראות מתי תגיע ליעד</div>'
     :`<div class="gh-big">${days===1?'עוד יום אחד':`עוד ${days} ימים`}</div><div class="gh-sub">חסרים ${fmt(miss)} · ${addDays(days)}</div><div class="gh-pep">${pep}</div>`}
+    <button class="${ok?'main':'ghost'}" style="width:100%;margin-top:12px" onclick="buy('${g.id}')">${ok?'קניתי 🛍️':'כבר קנית? סמן כאן 🛍️'}</button>
     ${n>0?`<small>ועוד ${n} ${n===1?'יעד':'יעדים'} למטה</small>`:''}</div>`;
 }
+function celebrateGoal(id,tries=0){setTimeout(async()=>{
+  const g=S.goals.find(x=>x.id===id);if(!g)return;
+  if(['cdlg','edlg'].some(i=>$(i).open)){if(tries<40)celebrateGoal(id,tries+1);return}
+  if(await ask('🎉','הגעת ליעד! 🥳',`יש מספיק כסף ל"${g.name}" (${f0(g.price)}). כל הכבוד על ההתמדה!`,'קניתי! 🛍️','עוד לא'))buy(id)},tries?1500:900)}
 function renderExtras(p,cur){
   checkRewards();
   renderGoalHero(p,cur);
@@ -392,14 +399,20 @@ $('gAdd').onclick=()=>{const n=$('gname').value.trim(),pr=parseFloat($('gprice')
 window.editEx=id=>{const e=S.expenses.find(x=>x.id===id);if(!e)return;
   openEdit('עריכת חיוב ✏️',[{k:'a',label:'סכום',type:'number',val:e.amount},{k:'n',label:'על מה',type:'text',val:e.note},{k:'d',label:'תאריך',type:'date',val:e.date}],
   v=>{const a=parseFloat(v.a);if(!(a>0))return false;e.amount=a;e.note=v.n.trim();e.date=v.d||e.date;save();render();toast('עודכן ✅')},
-  async()=>{if(!await ask('🥺','למחוק את החיוב?',`"${e.note||'חיוב'}" ב-${f0(e.amount)} יימחק והכסף יחזור לתקציב שלך.`,'כן, מחק','לא, השאר'))return false;S.expenses=S.expenses.filter(x=>x.id!==id);save();render();toast('נמחק');return true})};
+  ()=>delEx(id))};
+window.delEx=async id=>{const e=S.expenses.find(x=>x.id===id);if(!e)return false;
+  if(!await ask('🥺','למחוק את החיוב?',`"${e.note||'חיוב'}" ב-${f0(e.amount)} יימחק והכסף יחזור לתקציב שלך.`,'כן, מחק','לא, השאר'))return false;
+  S.expenses=S.expenses.filter(x=>x.id!==id);save();render();toast('החיוב נמחק',()=>{S.expenses.push(e);save();render()});return true};
 window.editGoal=id=>{const g=S.goals.find(x=>x.id===id);if(!g)return;
   openEdit('עריכת יעד ✏️',[{k:'n',label:'שם',type:'text',val:g.name},{k:'p',label:'מחיר',type:'number',val:g.price}],
   v=>{const p=parseFloat(v.p);if(!v.n.trim()||!(p>0))return false;g.name=v.n.trim();g.price=p;save();render();toast('עודכן ✅')},
   async()=>{if(!await ask('💭','לוותר על החלום?',`"${g.name}" יימחק מרשימת היעדים.`,'כן, מחק','לא, נשאר'))return false;S.goals=S.goals.filter(x=>x.id!==id);save();render();return true})};
-window.buy=async id=>{const g=S.goals.find(x=>x.id===id);if(!g)return;
-  if(!await ask('🛍️','בטוח שאתה רוצה את זה?',`"${g.name}" ב-${f0(g.price)} יירד מהיתרה שלך.`,'כן, קונה!','רגע, חשבתי שוב'))return;
-  S.expenses.push({id:uid(),amount:g.price,note:g.name,date:today(),goal:true});S.goals=S.goals.filter(x=>x.id!==id);save();render();toast('תיהנה! 🎉')};
+window.buy=id=>{const g=S.goals.find(x=>x.id===id);if(!g)return;
+  openEdit('🛍️ קנית: '+g.name,[{k:'a',label:`כמה שילמת בפועל? (המחיר ביעד: ${f0(g.price)})`,type:'number',val:g.price},{k:'d',label:'תאריך הקנייה',type:'date',val:today()}],
+  v=>{const a=parseFloat(v.a);if(v.a===''||!(a>=0))return false;
+    if(a>0)S.expenses.push({id:uid(),amount:a,note:g.name,date:v.d||today(),goal:true});
+    S.goals=S.goals.filter(x=>x.id!==id);const saved=g.price-a;save();render();
+    if(saved>0){confetti();toast(`🎉 חסכת ${f0(saved)} על הדיל, כל הכבוד!`)}else toast('תיהנה! 🎉')},null,'קניתי ✅')};
 
 /* ---------- settings ---------- */
 function renderFileBox(){
