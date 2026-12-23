@@ -100,6 +100,8 @@ body[data-tab=m] #fab,body[data-tab=f] #fab{display:none!important}
 .mnav{display:flex;justify-content:space-between;align-items:center;margin:12px 0 0}.mnav b{font-size:16px}.mnav button{width:48px}
 .allbar{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:2px 10px;background:var(--card);border-radius:14px;padding:7px 12px;margin-bottom:10px;font-size:13px}
 .allbar b{font-size:14px}.allbar span{color:var(--mute);font-weight:600}
+.chip.sel{border-color:var(--ac);background:var(--soft);font-weight:700}
+.catpick{margin:4px 0 10px}
 </style>
 </head>
 <body>
@@ -124,6 +126,7 @@ body[data-tab=m] #fab,body[data-tab=f] #fab{display:none!important}
   <div class="row"><input id="amt" type="number" inputmode="decimal" placeholder="סכום ב-₪"><input id="note" placeholder="על מה? (לא חובה)"></div>
   <div class="chips2" id="plus"><button class="chip" data-p="10">+10</button><button class="chip" data-p="20">+20</button><button class="chip" data-p="50">+50</button><button class="chip" data-p="100">+100</button><button class="chip" id="pClr">נקה</button></div>
   <div class="row"><input id="date" type="date"><button class="chip" id="dToday">היום</button><button class="chip" id="dYest">אתמול</button></div>
+  <p class="note" style="margin:6px 0 0">לאן להוסיף את החיוב?</p><div class="chips2 catpick" id="cp_p"></div>
   <button class="main" id="addBtn">הוסף חיוב</button>
   <div id="fav"></div>
 </div>
@@ -186,7 +189,7 @@ body[data-tab=m] #fab,body[data-tab=f] #fab{display:none!important}
 <div id="toast"></div>
 
 <script>
-const KEY='budget-app-v1',WKEY='budget-wall',VER=21;
+const KEY='budget-app-v1',WKEY='budget-wall',VER=22;
 const THEMES={
  sunset:{n:'שקיעה',e:'🌅',p:['☀️','🪙'],v:{bg:'#fff0e3',ink:'#4a2a26',mute:'#936e64',ac:'#ff6b57',ac2:'#ffb347',soft:'#ffe0cc',card:'rgba(255,255,255,.9)',line:'#f3d6c3',on:'#fff'}},
  candy:{n:'סוכריה',e:'🍭',p:['🍬','💖'],v:{bg:'#ffe6f2',ink:'#4a1d3a',mute:'#98607f',ac:'#e8509a',ac2:'#ff9ac8',soft:'#ffd0e6',card:'rgba(255,255,255,.9)',line:'#f6c3dc',on:'#fff'}},
@@ -408,10 +411,8 @@ try{new IntersectionObserver(es=>{$('fab').style.display=es[0].isIntersecting?'n
 $('fab').onclick=()=>{$('amt').scrollIntoView({block:'center',behavior:'smooth'});$('amt').focus({preventScroll:true})};
 $('addBtn').onclick=async()=>{
   const a=parseFloat($('amt').value);if(!(a>0))return $('amt').focus();
-  const p=pool();
-  if(p>=0&&a>p&&!await ask('🤔','אתה בטוח?',`החיוב גדול מהזמין עכשיו (${f0(p)}). לא נורא, רק רוצה לוודא שזה מה שרצית.`,'כן, תוסיף','רגע, לא'))return;
-  S.expenses.push({id:uid(),amount:a,note:$('note').value.trim(),date:$('date').value||today()});
-  $('amt').value='';$('note').value='';$('date').value=today();save();render();toast(praise())
+  if(!await addTo(pick.p,a,$('note').value.trim(),$('date').value||today()))return;
+  $('amt').value='';$('note').value='';$('date').value=today();pick.p='p';renderPick('p')
 };
 $('gAdd').onclick=()=>{const n=$('gname').value.trim(),pr=parseFloat($('gprice').value);if(!n||!(pr>0))return;S.goals.push({id:uid(),name:n,price:pr});$('gname').value='';$('gprice').value='';save();render()};
 window.editEx=id=>{const e=S.expenses.find(x=>x.id===id);if(!e)return;
@@ -441,23 +442,35 @@ const shiftM=(m,d)=>{const[y,mo]=m.split('-').map(Number);return new Date(Date.U
 const billsIn=(c,m)=>S.bills.filter(b=>b.cat===c&&b.date.slice(0,7)===m);
 const sumB=a=>a.reduce((t,b)=>t+b.amount,0);
 function personalAlloc(m){const[y,mo]=m.split('-').map(Number),first=dayNum(m+'-01');return budgetSum(first,first+new Date(y,mo,0).getDate()-1)}
+const CATS=[['m','🏠','חובה'],['f','🔁','קבועות'],['p','🎈','מותרות']],pick={p:'p',m:'m',f:'f'};
+function renderPick(x){const el=$('cp_'+x);if(!el)return;
+  el.innerHTML=CATS.map(([c,em,n])=>`<button type="button" class="chip${pick[x]===c?' sel':''}" data-c="${c}">${em} ${n}</button>`).join('');
+  el.querySelectorAll('button').forEach(b=>b.onclick=()=>{pick[x]=b.dataset.c;renderPick(x)})}
+async function addTo(cat,a,n,d){
+  if(cat==='p'){const p=pool();
+    if(p>=0&&a>p&&!await ask('🤔','אתה בטוח?',`החיוב גדול מהזמין עכשיו (${f0(p)}). לא נורא, רק רוצה לוודא שזה מה שרצית.`,'כן, תוסיף','רגע, לא'))return false;
+    const id=uid();S.expenses.push({id,amount:a,note:n,date:d});save();render();
+    toast((tabNowIs()==='p'?'':'נרשם ב🎈 מותרות · ')+praise(),()=>{S.expenses=S.expenses.filter(x=>x.id!==id);save();render()});return true}
+  addBill(cat,a,n,d);return true}
 function buildBillTabs(){['m','f'].forEach(c=>{const k=BC[c];
   $('tab-'+c).innerHTML=`<section class="hero" id="sum_${c}"></section>
   <div class="mnav"><button class="ghost" id="mp_${c}" aria-label="חודש קודם">→</button><b id="ml_${c}"></b><button class="ghost" id="mn_${c}" aria-label="חודש הבא">←</button></div>
   <h2>${k.em} תשלום חדש</h2>
   <div class="box"><div class="row"><input id="amt_${c}" type="number" inputmode="decimal" placeholder="סכום ב-₪"><input id="note_${c}" placeholder="${k.ph}"></div>
   <div class="row"><input id="date_${c}" type="date"><button class="chip" id="dt_${c}">היום</button><button class="chip" id="dy_${c}">אתמול</button></div>
-  <button class="main" id="add_${c}">${k.add}</button><div id="fav_${c}"></div></div>
+  <p class="note" style="margin:6px 0 0">לאן להוסיף את החיוב?</p><div class="chips2 catpick" id="cp_${c}"></div>
+  <button class="main" id="add_${c}">הוסף חיוב</button><div id="fav_${c}"></div></div>
   <h2>${k.title} 📒</h2><div class="box" id="list_${c}"></div><p class="note" style="text-align:center">לחיצה על תשלום פותחת עריכה</p>`;
-  $('date_'+c).value=today();
+  $('date_'+c).value=today();renderPick(c);
   $('mp_'+c).onclick=()=>{bm=shiftM(bm,-1);renderBills()};$('mn_'+c).onclick=()=>{bm=shiftM(bm,1);renderBills()};
   $('dt_'+c).onclick=()=>$('date_'+c).value=today();
   $('dy_'+c).onclick=()=>{const d=new Date();d.setDate(d.getDate()-1);$('date_'+c).value=iso(d)};
-  $('add_'+c).onclick=()=>{const a=parseFloat($('amt_'+c).value);if(!(a>0))return $('amt_'+c).focus();
-    addBill(c,a,$('note_'+c).value.trim(),$('date_'+c).value||today());$('amt_'+c).value='';$('note_'+c).value='';$('date_'+c).value=today()};
+  $('add_'+c).onclick=async()=>{const a=parseFloat($('amt_'+c).value);if(!(a>0))return $('amt_'+c).focus();
+    if(!await addTo(pick[c],a,$('note_'+c).value.trim(),$('date_'+c).value||today()))return;
+    $('amt_'+c).value='';$('note_'+c).value='';$('date_'+c).value=today();pick[c]=c;renderPick(c)};
   ['amt_'+c,'note_'+c].forEach(i=>$(i).addEventListener('keydown',e=>{if(e.key==='Enter')$('add_'+c).click()}))})}
 function addBill(c,a,n,d){const id=uid();S.bills.push({id,cat:c,amount:a,note:n,date:d});bm=d.slice(0,7);save();render();
-  toast('נרשם ✅ '+BC[c].name,()=>{S.bills=S.bills.filter(x=>x.id!==id);save();render()})}
+  toast(`נרשם ב${BC[c].em} ${BC[c].name} ✅`,()=>{S.bills=S.bills.filter(x=>x.id!==id);save();render()})}
 window.quickBill=(c,i)=>{const f=favB[c][i];if(f)addBill(c,f.amount,f.note,today())};
 window.editIncome=()=>openEdit('💵 הכנסה חודשית',[{k:'i',label:'כמה נכנס בחודש? (₪)',type:'number',val:S.income||''}],
   v=>{const i=v.i===''?0:parseFloat(v.i);if(!(i>=0))return false;S.income=i;save();render();toast('עודכן ✅')},null);
@@ -483,6 +496,7 @@ function renderBills(){
     $('fav_'+c).innerHTML=favB[c].length?`<p class="note" style="margin-top:12px">חוזרים בלחיצה אחת ⚡ (✓ = כבר נרשם החודש)</p><div class="chips2">${favB[c].map((f,i)=>{const paid=all.some(b=>b.date.slice(0,7)===cm&&b.note===f.note&&b.amount===f.amount);return`<button class="chip" onclick="quickBill('${c}',${i})">${esc(f.note||BC[c].name)} ${f0(f.amount)}${paid?' ✓':''}</button>`}).join('')}</div>`:'';
     const l=billsIn(c,bm).sort((a,b)=>b.date.localeCompare(a.date)||b.id.localeCompare(a.id));
     $('list_'+c).innerHTML=l.length?l.map(b=>`<div class="item" onclick="editBill('${b.id}')"><div>${esc(b.note||BC[c].name)}<small>${new Date(b.date+'T12:00').toLocaleDateString('he-IL',{day:'numeric',month:'numeric',year:'numeric'})}</small></div><div class="ia">${fmt(b.amount)} ✏️<button type="button" class="ghost" aria-label="מחק תשלום" onclick="event.stopPropagation();delBill('${b.id}')">🗑️</button></div></div>`).join(''):`<div class="empty">עוד לא נרשמו ${BC[c].title} ב${monthLabel(bm)}</div>`})}
+const tabNowIs=()=>document.body.dataset.tab||'p';
 function showTab(t){['p','m','f'].forEach(x=>{$('tab-'+x).hidden=x!==t;$('tb-'+x).classList.toggle('on',x===t)});document.body.dataset.tab=t;try{localStorage.setItem('budget-tab',t)}catch(e){}window.scrollTo(0,0)}
 
 /* ---------- settings ---------- */
@@ -616,7 +630,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
   try{wall=localStorage.getItem(WKEY)}catch(e){}
   if(!wall)wall=(await kvGet('wall'))||null;
   fileH=(await kvGet('fileHandle'))||null;
-  buildBillTabs();['p','m','f'].forEach(x=>$('tb-'+x).onclick=()=>showTab(x));
+  buildBillTabs();renderPick('p');['p','m','f'].forEach(x=>$('tb-'+x).onclick=()=>showTab(x));
   let st0='p';try{st0=localStorage.getItem('budget-tab')||'p'}catch(e){}showTab(['p','m','f'].includes(st0)?st0:'p');
   applyTheme();dailyGreet();render();
   if(restored){save();toast('שחזרתי את הנתונים שלך מהגיבוי האוטומטי 🎉')}
