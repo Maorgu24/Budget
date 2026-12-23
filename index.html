@@ -98,12 +98,15 @@ body[data-tab=m] #fab,body[data-tab=f] #fab{display:none!important}
 .sumrow{display:flex;justify-content:space-between;align-items:center;width:100%;background:#ffffff30;border:0;color:inherit;font:inherit;border-radius:12px;padding:9px 12px;margin-top:6px;font-weight:700;text-align:start}
 .sumrow.cur{background:#ffffff60}
 .mnav{display:flex;justify-content:space-between;align-items:center;margin:12px 0 0}.mnav b{font-size:16px}.mnav button{width:48px}
+.allbar{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:2px 10px;background:var(--card);border-radius:14px;padding:7px 12px;margin-bottom:10px;font-size:13px}
+.allbar b{font-size:14px}.allbar span{color:var(--mute);font-weight:600}
 </style>
 </head>
 <body>
 <main>
 <header><h1>התקציב שלי 🪙</h1><button class="ghost" id="setBtn">⚙️ הגדרות</button></header>
 
+<div class="allbar" id="allbar"></div>
 <div id="tab-p">
 <section class="hero">
   <p>החיסכון שלך</p>
@@ -183,7 +186,7 @@ body[data-tab=m] #fab,body[data-tab=f] #fab{display:none!important}
 <div id="toast"></div>
 
 <script>
-const KEY='budget-app-v1',WKEY='budget-wall',VER=20;
+const KEY='budget-app-v1',WKEY='budget-wall',VER=21;
 const THEMES={
  sunset:{n:'שקיעה',e:'🌅',p:['☀️','🪙'],v:{bg:'#fff0e3',ink:'#4a2a26',mute:'#936e64',ac:'#ff6b57',ac2:'#ffb347',soft:'#ffe0cc',card:'rgba(255,255,255,.9)',line:'#f3d6c3',on:'#fff'}},
  candy:{n:'סוכריה',e:'🍭',p:['🍬','💖'],v:{bg:'#ffe6f2',ink:'#4a1d3a',mute:'#98607f',ac:'#e8509a',ac2:'#ff9ac8',soft:'#ffd0e6',card:'rgba(255,255,255,.9)',line:'#f6c3dc',on:'#fff'}},
@@ -331,6 +334,8 @@ function render(){
   const days=S.lastExport?dayNum(today())-dayNum(S.lastExport):null;
   $('bk').innerHTML=!ghOk()&&((days===null&&S.expenses.length>=5)||(days!==null&&days>=7))?`<div class="banner"><span>💾 ${days===null?'עוד לא ייצאת גיבוי לקובץ':`עברו ${days} ימים מהגיבוי האחרון לקובץ`}</span><button class="ghost" onclick="exportFile()">גבה עכשיו</button></div>`:'';
   renderExtras(p,cur);renderBills();
+  {const cm=today().slice(0,7),mu=sumB(billsIn('m',cm)),fx=sumB(billsIn('f',cm)),pe=S.expenses.filter(e=>e.date.slice(0,7)===cm).reduce((a,e)=>a+e.amount,0);
+   $('allbar').innerHTML=`<b>💳 יצא ${monthLabel(cm)}: ${fmt(mu+fx+pe)}</b><span>🏠 ${fmt(mu)} · 🔁 ${fmt(fx)} · 🎈 ${fmt(pe)}</span>`}
 }
 
 /* ---------- game, main goal, quick add ---------- */
