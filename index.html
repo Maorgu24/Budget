@@ -90,7 +90,7 @@ dialog:focus{outline:none}
 .debtbtn{font:inherit;font-weight:700;color:inherit;background:#ffffff30;border:0;border-radius:14px;padding:8px 14px;cursor:pointer}
 .debtrow{margin-top:8px;font-weight:700;background:#ffffff20;border-radius:12px;padding:8px 12px}
 .ia{display:flex;align-items:center;gap:8px;white-space:nowrap}.ia button{width:auto;flex:none;padding:5px 9px;font-size:15px}
-body[data-tab=m] #fab,body[data-tab=f] #fab{display:none!important}
+body[data-tab=m] #fab,body[data-tab=f] #fab,body[data-tab=i] #fab{display:none!important}
 #tabs{position:fixed;bottom:0;left:0;right:0;z-index:60;display:flex;gap:6px;background:#fff;border-top:1px solid var(--line);padding:6px 10px calc(6px + env(safe-area-inset-bottom));box-shadow:0 -4px 16px #0001}
 #tabs button{flex:1;max-width:170px;margin:0 auto;background:none;border:0;border-radius:14px;padding:6px 4px;color:var(--mute);font-weight:700;font-size:13px;display:flex;flex-direction:column;align-items:center;gap:2px}
 #tabs button b{font-size:22px;font-weight:400;line-height:1}
@@ -144,8 +144,9 @@ body[data-tab=m] #fab,body[data-tab=f] #fab{display:none!important}
 </div>
 <div id="tab-m" hidden></div>
 <div id="tab-f" hidden></div>
+<div id="tab-i" hidden></div>
 </main>
-<nav id="tabs"><button id="tb-p"><b>🎈</b>מותרות</button><button id="tb-m"><b>🏠</b>חובה</button><button id="tb-f"><b>🔁</b>קבועות</button></nav>
+<nav id="tabs"><button id="tb-p"><b>🎈</b>מותרות</button><button id="tb-m"><b>🏠</b>חובה</button><button id="tb-f"><b>🔁</b>קבועות</button><button id="tb-i"><b>💵</b>הכנסות</button></nav>
 
 <dialog id="dlg" tabindex="-1">
   <h2 style="margin-top:0;display:block;background:none;padding:0">הגדרות ⚙️</h2>
@@ -189,7 +190,7 @@ body[data-tab=m] #fab,body[data-tab=f] #fab{display:none!important}
 <div id="toast"></div>
 
 <script>
-const KEY='budget-app-v1',WKEY='budget-wall',VER=22;
+const KEY='budget-app-v1',WKEY='budget-wall',VER=23;
 const THEMES={
  sunset:{n:'שקיעה',e:'🌅',p:['☀️','🪙'],v:{bg:'#fff0e3',ink:'#4a2a26',mute:'#936e64',ac:'#ff6b57',ac2:'#ffb347',soft:'#ffe0cc',card:'rgba(255,255,255,.9)',line:'#f3d6c3',on:'#fff'}},
  candy:{n:'סוכריה',e:'🍭',p:['🍬','💖'],v:{bg:'#ffe6f2',ink:'#4a1d3a',mute:'#98607f',ac:'#e8509a',ac2:'#ff9ac8',soft:'#ffd0e6',card:'rgba(255,255,255,.9)',line:'#f6c3dc',on:'#fff'}},
@@ -206,14 +207,14 @@ const f0=n=>(n<0?'-':'')+'₪'+Number(Math.abs(n).toFixed(2)).toLocaleString('he
 const fmt=n=>`<bdi dir="ltr">${f0(n)}</bdi>`;
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,5);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const fresh=()=>({base:0,start:today(),changes:[],expenses:[],goals:[],bills:[],income:0,theme:'sunset',lastExport:null});
+const fresh=()=>({base:0,start:today(),changes:[],expenses:[],goals:[],bills:[],incomes:[],theme:'sunset',lastExport:null});
 function toast(t,undo){const e=$('toast');e.textContent=t;if(undo){const b=document.createElement('button');b.textContent='בטל';b.style.cssText='margin-inline-start:12px;background:none;border:0;color:var(--ac2);font:inherit;font-weight:700;cursor:pointer';b.onclick=()=>{undo();e.classList.remove('show','act')};e.append(b)}e.classList.add('show');e.classList.toggle('act',!!undo);clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('show','act'),undo?5000:2600)}
 
 /* ---------- storage + backup ---------- */
 const idb=()=>new Promise((res,rej)=>{const r=indexedDB.open('budget',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
 async function kvGet(k){try{const db=await idb();return await new Promise((res,rej)=>{const q=db.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)})}catch(e){return undefined}}
 async function kvSet(k,v){try{const db=await idb();return await new Promise((res,rej)=>{const t=db.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=res;t.onerror=()=>rej(t.error)})}catch(e){}}
-function migrate(){if(S.base===undefined)S.base=S.daily||0;delete S.daily;S.changes=S.changes||[];S.expenses=S.expenses||[];S.goals=S.goals||[];S.bills=S.bills||[];S.income=S.income||0;S.start=S.start||today();if(!THEMES[S.theme])S.theme='sunset'}
+function migrate(){if(S.base===undefined)S.base=S.daily||0;delete S.daily;S.changes=S.changes||[];S.expenses=S.expenses||[];S.goals=S.goals||[];S.bills=S.bills||[];S.incomes=S.incomes||[];if(S.income>0&&!S.incomes.length)S.incomes.push({id:uid(),amount:S.income,note:'הכנסה חודשית',date:today().slice(0,7)+'-01'});delete S.income;S.start=S.start||today();if(!THEMES[S.theme])S.theme='sunset'}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}clearTimeout(saveT);saveT=setTimeout(backupNow,700);ghSchedule()}
 async function backupNow(){
   await kvSet('latest',S);
@@ -472,32 +473,68 @@ function buildBillTabs(){['m','f'].forEach(c=>{const k=BC[c];
 function addBill(c,a,n,d){const id=uid();S.bills.push({id,cat:c,amount:a,note:n,date:d});bm=d.slice(0,7);save();render();
   toast(`נרשם ב${BC[c].em} ${BC[c].name} ✅`,()=>{S.bills=S.bills.filter(x=>x.id!==id);save();render()})}
 window.quickBill=(c,i)=>{const f=favB[c][i];if(f)addBill(c,f.amount,f.note,today())};
-window.editIncome=()=>openEdit('💵 הכנסה חודשית',[{k:'i',label:'כמה נכנס בחודש? (₪)',type:'number',val:S.income||''}],
-  v=>{const i=v.i===''?0:parseFloat(v.i);if(!(i>=0))return false;S.income=i;save();render();toast('עודכן ✅')},null);
 window.editBill=id=>{const b=S.bills.find(x=>x.id===id);if(!b)return;
   openEdit('עריכת תשלום ✏️',[{k:'a',label:'סכום',type:'number',val:b.amount},{k:'n',label:'על מה',type:'text',val:b.note},{k:'d',label:'תאריך',type:'date',val:b.date}],
   v=>{const a=parseFloat(v.a);if(!(a>0))return false;b.amount=a;b.note=v.n.trim();b.date=v.d||b.date;save();render();toast('עודכן ✅')},()=>delBill(id))};
 window.delBill=async id=>{const b=S.bills.find(x=>x.id===id);if(!b)return false;
   if(!await ask('🥺','למחוק את התשלום?',`"${b.note||BC[b.cat].name}" ב-${f0(b.amount)} יימחק מהרישום.`,'כן, מחק','לא, השאר'))return false;
   S.bills=S.bills.filter(x=>x.id!==id);save();render();toast('התשלום נמחק',()=>{S.bills.push(b);save();render()});return true};
+const incIn=m=>S.incomes.filter(x=>x.date.slice(0,7)===m);
+function buildIncomeTab(){
+  $('tab-i').innerHTML=`<section class="hero" id="sum_i"></section>
+  <div class="mnav"><button class="ghost" id="mp_i" aria-label="חודש קודם">→</button><b id="ml_i"></b><button class="ghost" id="mn_i" aria-label="חודש הבא">←</button></div>
+  <h2>💵 הכנסה חדשה</h2>
+  <div class="box"><div class="row"><input id="amt_i" type="number" inputmode="decimal" placeholder="סכום ב-₪"><input id="note_i" placeholder="מאיפה? (משכורת, בונוס…)"></div>
+  <div class="row"><input id="date_i" type="date"><button class="chip" id="dt_i">היום</button><button class="chip" id="dy_i">אתמול</button></div>
+  <button class="main" id="add_i">הוסף הכנסה</button><div id="fav_i"></div></div>
+  <h2>הכנסות 📒</h2><div class="box" id="list_i"></div><p class="note" style="text-align:center">לחיצה על הכנסה פותחת עריכה</p>`;
+  $('date_i').value=today();
+  $('mp_i').onclick=()=>{bm=shiftM(bm,-1);renderBills()};$('mn_i').onclick=()=>{bm=shiftM(bm,1);renderBills()};
+  $('dt_i').onclick=()=>$('date_i').value=today();
+  $('dy_i').onclick=()=>{const d=new Date();d.setDate(d.getDate()-1);$('date_i').value=iso(d)};
+  $('add_i').onclick=()=>{const a=parseFloat($('amt_i').value);if(!(a>0))return $('amt_i').focus();
+    addIncome(a,$('note_i').value.trim(),$('date_i').value||today());$('amt_i').value='';$('note_i').value='';$('date_i').value=today()};
+  ['amt_i','note_i'].forEach(i=>$(i).addEventListener('keydown',e=>{if(e.key==='Enter')$('add_i').click()}))}
+function addIncome(a,n,d){const id=uid();S.incomes.push({id,amount:a,note:n,date:d});bm=d.slice(0,7);save();render();
+  toast('נרשמה הכנסה 💵',()=>{S.incomes=S.incomes.filter(x=>x.id!==id);save();render()})}
+let favI=[];
+window.quickInc=i=>{const f=favI[i];if(f)addIncome(f.amount,f.note,today())};
+window.editInc=id=>{const x=S.incomes.find(y=>y.id===id);if(!x)return;
+  openEdit('עריכת הכנסה ✏️',[{k:'a',label:'סכום',type:'number',val:x.amount},{k:'n',label:'מאיפה',type:'text',val:x.note},{k:'d',label:'תאריך',type:'date',val:x.date}],
+  v=>{const a=parseFloat(v.a);if(!(a>0))return false;x.amount=a;x.note=v.n.trim();x.date=v.d||x.date;save();render();toast('עודכן ✅')},()=>delInc(id))};
+window.delInc=async id=>{const x=S.incomes.find(y=>y.id===id);if(!x)return false;
+  if(!await ask('🥺','למחוק את ההכנסה?',`"${x.note||'הכנסה'}" ב-${f0(x.amount)} יימחקו מהרישום.`,'כן, מחק','לא, השאר'))return false;
+  S.incomes=S.incomes.filter(y=>y.id!==id);save();render();toast('ההכנסה נמחקה',()=>{S.incomes.push(x);save();render()});return true};
 function renderBills(){
-  if(!S||!$('sum_m'))return;
-  const I=S.income||0,mu=sumB(billsIn('m',bm)),fx=sumB(billsIn('f',bm)),al=personalAlloc(bm),free=I-mu-fx-al,cm=today().slice(0,7);
-  const sum=c=>`<p>${monthLabel(bm)}</p>${I>0?`<p style="margin-top:6px">💰 פנוי לחיסכון</p><div class="big">${fmt(Math.max(0,free))}</div><p>${free>0?'כסף שלא נכלל באף חלוקה, אפשר לחסוך אותו 🌱':free===0?'הכול מתחלק בדיוק, כל הכבוד על התכנון 👏':`ההוצאות עוברות את ההכנסה ב-${fmt(-free)}. בלי לחץ, אפשר להתאים 💛`}</p>`:'<p style="margin:8px 0">הגדר כמה נכנס בחודש, ונראה לך כמה נשאר לחיסכון 🌱</p>'}
-    <div style="margin-top:12px"><button type="button" class="sumrow" onclick="editIncome()"><span>💵 הכנסה חודשית ✏️</span><span>${I?fmt(I):'לא הוגדרה'}</span></button>
-    <div class="sumrow ${c==='m'?'cur':''}"><span>🏠 חובה</span><span>${fmt(mu)}</span></div>
-    <div class="sumrow ${c==='f'?'cur':''}"><span>🔁 מותרות קבועות</span><span>${fmt(fx)}</span></div>
-    <div class="sumrow"><span>🎈 תקציב אישי</span><span>${fmt(al)}</span></div></div>`;
+  if(!S||!$('sum_m')||!$('sum_i'))return;
+  const mu=sumB(billsIn('m',bm)),fx=sumB(billsIn('f',bm)),pe=S.expenses.filter(e=>e.date.slice(0,7)===bm).reduce((a,e)=>a+e.amount,0),
+    I=sumB(incIn(bm)),al=personalAlloc(bm),free=I-mu-fx-al,left=I-mu-fx-pe,cm=today().slice(0,7);
+  /* expense tabs: spending only, no income anywhere */
+  const rows=c=>`<div style="margin-top:12px"><div class="sumrow ${c==='m'?'cur':''}"><span>🏠 חובה</span><span>${fmt(mu)}</span></div><div class="sumrow ${c==='f'?'cur':''}"><span>🔁 מותרות קבועות</span><span>${fmt(fx)}</span></div><div class="sumrow"><span>🎈 מותרות</span><span>${fmt(pe)}</span></div></div>`;
   ['m','f'].forEach(c=>{
-    $('sum_'+c).innerHTML=sum(c);$('ml_'+c).textContent=monthLabel(bm);
+    $('sum_'+c).innerHTML=`<p>${monthLabel(bm)}</p><p style="margin-top:6px">${BC[c].em} ${BC[c].title} החודש</p><div class="big">${fmt(c==='m'?mu:fx)}</div>${rows(c)}`;
+    $('ml_'+c).textContent=monthLabel(bm);
     const all=S.bills.filter(b=>b.cat===c),g={};
     all.forEach(b=>{const k=(b.note||'')+'|'+b.amount,x=g[k]||(g[k]={note:b.note,amount:b.amount,n:0,last:''});x.n++;if(b.date>x.last)x.last=b.date});
     favB[c]=Object.values(g).sort((a,b)=>b.n-a.n||b.last.localeCompare(a.last)).slice(0,6);
     $('fav_'+c).innerHTML=favB[c].length?`<p class="note" style="margin-top:12px">חוזרים בלחיצה אחת ⚡ (✓ = כבר נרשם החודש)</p><div class="chips2">${favB[c].map((f,i)=>{const paid=all.some(b=>b.date.slice(0,7)===cm&&b.note===f.note&&b.amount===f.amount);return`<button class="chip" onclick="quickBill('${c}',${i})">${esc(f.note||BC[c].name)} ${f0(f.amount)}${paid?' ✓':''}</button>`}).join('')}</div>`:'';
     const l=billsIn(c,bm).sort((a,b)=>b.date.localeCompare(a.date)||b.id.localeCompare(a.id));
-    $('list_'+c).innerHTML=l.length?l.map(b=>`<div class="item" onclick="editBill('${b.id}')"><div>${esc(b.note||BC[c].name)}<small>${new Date(b.date+'T12:00').toLocaleDateString('he-IL',{day:'numeric',month:'numeric',year:'numeric'})}</small></div><div class="ia">${fmt(b.amount)} ✏️<button type="button" class="ghost" aria-label="מחק תשלום" onclick="event.stopPropagation();delBill('${b.id}')">🗑️</button></div></div>`).join(''):`<div class="empty">עוד לא נרשמו ${BC[c].title} ב${monthLabel(bm)}</div>`})}
+    $('list_'+c).innerHTML=l.length?l.map(b=>`<div class="item" onclick="editBill('${b.id}')"><div>${esc(b.note||BC[c].name)}<small>${new Date(b.date+'T12:00').toLocaleDateString('he-IL',{day:'numeric',month:'numeric',year:'numeric'})}</small></div><div class="ia">${fmt(b.amount)} ✏️<button type="button" class="ghost" aria-label="מחק תשלום" onclick="event.stopPropagation();delBill('${b.id}')">🗑️</button></div></div>`).join(''):`<div class="empty">עוד לא נרשמו ${BC[c].title} ב${monthLabel(bm)}</div>`});
+  /* income tab: the only place income is shown */
+  $('ml_i').textContent=monthLabel(bm);
+  $('sum_i').innerHTML=`<p>${monthLabel(bm)}</p>${I>0?`<p style="margin-top:6px">💰 פנוי לחיסכון</p><div class="big">${fmt(Math.max(0,free))}</div><p>${free>0?'כסף שלא נכלל באף חלוקה, אפשר לחסוך אותו 🌱':free===0?'הכול מתחלק בדיוק, כל הכבוד על התכנון 👏':`ההוצאות עוברות את ההכנסה ב-${fmt(-free)}. בלי לחץ, אפשר להתאים 💛`}</p>`:'<p style="margin:8px 0">הוסף הכנסה ונראה לך כמה נשאר לחיסכון 🌱</p>'}
+    <div style="margin-top:12px"><div class="sumrow cur"><span>💵 הכנסות</span><span>${fmt(I)}</span></div>
+    <div class="sumrow"><span>🏠 חובה</span><span>${fmt(mu)}</span></div>
+    <div class="sumrow"><span>🔁 מותרות קבועות</span><span>${fmt(fx)}</span></div>
+    <div class="sumrow"><span>🎈 תקציב אישי</span><span>${fmt(al)}</span></div>
+    <div class="sumrow"><span>🏦 נשאר בפועל החודש</span><span>${fmt(Math.max(0,left))}</span></div></div>`;
+  const gi={};S.incomes.forEach(x=>{const k=(x.note||'')+'|'+x.amount,y=gi[k]||(gi[k]={note:x.note,amount:x.amount,n:0,last:''});y.n++;if(x.date>y.last)y.last=x.date});
+  favI=Object.values(gi).sort((a,b)=>b.n-a.n||b.last.localeCompare(a.last)).slice(0,6);
+  $('fav_i').innerHTML=favI.length?`<p class="note" style="margin-top:12px">חוזרים בלחיצה אחת ⚡ (✓ = כבר נרשם החודש)</p><div class="chips2">${favI.map((f,i)=>{const got=S.incomes.some(x=>x.date.slice(0,7)===cm&&x.note===f.note&&x.amount===f.amount);return`<button class="chip" onclick="quickInc(${i})">${esc(f.note||'הכנסה')} ${f0(f.amount)}${got?' ✓':''}</button>`}).join('')}</div>`:'';
+  const li=incIn(bm).sort((a,b)=>b.date.localeCompare(a.date)||b.id.localeCompare(a.id));
+  $('list_i').innerHTML=li.length?li.map(x=>`<div class="item" onclick="editInc('${x.id}')"><div>${esc(x.note||'הכנסה')}<small>${new Date(x.date+'T12:00').toLocaleDateString('he-IL',{day:'numeric',month:'numeric',year:'numeric'})}</small></div><div class="ia">${fmt(x.amount)} ✏️<button type="button" class="ghost" aria-label="מחק הכנסה" onclick="event.stopPropagation();delInc('${x.id}')">🗑️</button></div></div>`).join(''):`<div class="empty">עוד לא נרשמו הכנסות ב${monthLabel(bm)}</div>`}
 const tabNowIs=()=>document.body.dataset.tab||'p';
-function showTab(t){['p','m','f'].forEach(x=>{$('tab-'+x).hidden=x!==t;$('tb-'+x).classList.toggle('on',x===t)});document.body.dataset.tab=t;try{localStorage.setItem('budget-tab',t)}catch(e){}window.scrollTo(0,0)}
+function showTab(t){['p','m','f','i'].forEach(x=>{$('tab-'+x).hidden=x!==t;$('tb-'+x).classList.toggle('on',x===t)});document.body.dataset.tab=t;try{localStorage.setItem('budget-tab',t)}catch(e){}window.scrollTo(0,0)}
 
 /* ---------- settings ---------- */
 function renderFileBox(){
@@ -630,8 +667,8 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
   try{wall=localStorage.getItem(WKEY)}catch(e){}
   if(!wall)wall=(await kvGet('wall'))||null;
   fileH=(await kvGet('fileHandle'))||null;
-  buildBillTabs();renderPick('p');['p','m','f'].forEach(x=>$('tb-'+x).onclick=()=>showTab(x));
-  let st0='p';try{st0=localStorage.getItem('budget-tab')||'p'}catch(e){}showTab(['p','m','f'].includes(st0)?st0:'p');
+  buildBillTabs();buildIncomeTab();renderPick('p');['p','m','f','i'].forEach(x=>$('tb-'+x).onclick=()=>showTab(x));
+  let st0='p';try{st0=localStorage.getItem('budget-tab')||'p'}catch(e){}showTab(['p','m','f','i'].includes(st0)?st0:'p');
   applyTheme();dailyGreet();render();
   if(restored){save();toast('שחזרתי את הנתונים שלך מהגיבוי האוטומטי 🎉')}
   if(!S.base){renderSettings();$('dlg').showModal()}
