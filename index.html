@@ -33,7 +33,7 @@ button{font:inherit;cursor:pointer}
 .bar i{display:block;height:100%;background:linear-gradient(90deg,var(--ac),var(--ac2));border-radius:9px}
 .box{background:var(--card);border-radius:20px;padding:14px}
 .row{display:flex;gap:8px;margin-bottom:8px}
-input[type=text],input[type=number],input[type=date],input:not([type]){font:inherit;width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:12px;background:var(--soft);color:var(--ink)}
+input[type=text],input[type=number],input[type=date],input:not([type]),select{font:inherit;width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:12px;background:var(--soft);color:var(--ink)}
 .main{background:var(--ac);color:var(--on);border:0;border-radius:14px;padding:12px;width:100%;font-weight:700}
 .goal{background:var(--card);border-radius:20px;padding:14px;margin-bottom:10px}
 .goal .top{display:flex;justify-content:space-between;font-weight:700}
@@ -102,6 +102,7 @@ body[data-tab=m] #fab,body[data-tab=f] #fab,body[data-tab=i] #fab{display:none!i
 .allbar b{font-size:14px}.allbar span{color:var(--mute);font-weight:600}
 .chip.sel{border-color:var(--ac);background:var(--soft);font-weight:700}
 .catpick{margin:4px 0 10px}
+#rcw_p,#rcw_m,#rcw_f{margin:0 0 10px}
 </style>
 </head>
 <body>
@@ -127,6 +128,7 @@ body[data-tab=m] #fab,body[data-tab=f] #fab,body[data-tab=i] #fab{display:none!i
   <div class="chips2" id="plus"><button class="chip" data-p="10">+10</button><button class="chip" data-p="20">+20</button><button class="chip" data-p="50">+50</button><button class="chip" data-p="100">+100</button><button class="chip" id="pClr">נקה</button></div>
   <div class="row"><input id="date" type="date"><button class="chip" id="dToday">היום</button><button class="chip" id="dYest">אתמול</button></div>
   <p class="note" style="margin:6px 0 0">לאן להוסיף את החיוב?</p><div class="chips2 catpick" id="cp_p"></div>
+  <div id="rcw_p"><select id="rec_p"><option value="">לא חוזר</option><option value="m">🔁 חוזר כל חודש (באותו יום)</option><option value="w">🔁 חוזר כל שבוע (באותו יום)</option></select></div>
   <button class="main" id="addBtn">הוסף חיוב</button>
   <div id="fav"></div>
 </div>
@@ -190,7 +192,7 @@ body[data-tab=m] #fab,body[data-tab=f] #fab,body[data-tab=i] #fab{display:none!i
 <div id="toast"></div>
 
 <script>
-const KEY='budget-app-v1',WKEY='budget-wall',VER=23;
+const KEY='budget-app-v1',WKEY='budget-wall',VER=24;
 const THEMES={
  sunset:{n:'שקיעה',e:'🌅',p:['☀️','🪙'],v:{bg:'#fff0e3',ink:'#4a2a26',mute:'#936e64',ac:'#ff6b57',ac2:'#ffb347',soft:'#ffe0cc',card:'rgba(255,255,255,.9)',line:'#f3d6c3',on:'#fff'}},
  candy:{n:'סוכריה',e:'🍭',p:['🍬','💖'],v:{bg:'#ffe6f2',ink:'#4a1d3a',mute:'#98607f',ac:'#e8509a',ac2:'#ff9ac8',soft:'#ffd0e6',card:'rgba(255,255,255,.9)',line:'#f6c3dc',on:'#fff'}},
@@ -207,14 +209,14 @@ const f0=n=>(n<0?'-':'')+'₪'+Number(Math.abs(n).toFixed(2)).toLocaleString('he
 const fmt=n=>`<bdi dir="ltr">${f0(n)}</bdi>`;
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,5);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const fresh=()=>({base:0,start:today(),changes:[],expenses:[],goals:[],bills:[],incomes:[],theme:'sunset',lastExport:null});
+const fresh=()=>({base:0,start:today(),changes:[],expenses:[],goals:[],bills:[],incomes:[],recur:[],theme:'sunset',lastExport:null});
 function toast(t,undo){const e=$('toast');e.textContent=t;if(undo){const b=document.createElement('button');b.textContent='בטל';b.style.cssText='margin-inline-start:12px;background:none;border:0;color:var(--ac2);font:inherit;font-weight:700;cursor:pointer';b.onclick=()=>{undo();e.classList.remove('show','act')};e.append(b)}e.classList.add('show');e.classList.toggle('act',!!undo);clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('show','act'),undo?5000:2600)}
 
 /* ---------- storage + backup ---------- */
 const idb=()=>new Promise((res,rej)=>{const r=indexedDB.open('budget',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
 async function kvGet(k){try{const db=await idb();return await new Promise((res,rej)=>{const q=db.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)})}catch(e){return undefined}}
 async function kvSet(k,v){try{const db=await idb();return await new Promise((res,rej)=>{const t=db.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=res;t.onerror=()=>rej(t.error)})}catch(e){}}
-function migrate(){if(S.base===undefined)S.base=S.daily||0;delete S.daily;S.changes=S.changes||[];S.expenses=S.expenses||[];S.goals=S.goals||[];S.bills=S.bills||[];S.incomes=S.incomes||[];if(S.income>0&&!S.incomes.length)S.incomes.push({id:uid(),amount:S.income,note:'הכנסה חודשית',date:today().slice(0,7)+'-01'});delete S.income;S.start=S.start||today();if(!THEMES[S.theme])S.theme='sunset'}
+function migrate(){if(S.base===undefined)S.base=S.daily||0;delete S.daily;S.changes=S.changes||[];S.expenses=S.expenses||[];S.goals=S.goals||[];S.bills=S.bills||[];S.incomes=S.incomes||[];S.recur=S.recur||[];if(S.income>0&&!S.incomes.length)S.incomes.push({id:uid(),amount:S.income,note:'הכנסה חודשית',date:today().slice(0,7)+'-01'});delete S.income;S.start=S.start||today();if(!THEMES[S.theme])S.theme='sunset'}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}clearTimeout(saveT);saveT=setTimeout(backupNow,700);ghSchedule()}
 async function backupNow(){
   await kvSet('latest',S);
@@ -269,9 +271,9 @@ function askSteps(steps){return new Promise(res=>{
   $('cOk').onclick=()=>{if(Date.now()-t<300)return;if(i<steps.length-1){i++;show()}else{ans=true;d.close()}};
   $('cNo').onclick=()=>{ans=false;d.close()};
   d.showModal()})}
-function openEdit(title,fields,onSave,onDel,saveLabel){
-  $('edT').textContent=title;$('edS').textContent=saveLabel||'שמור';$('edD').style.display=onDel?'':'none';
-  $('edF').innerHTML=fields.map(f=>`<label>${f.label}</label><input id="f_${f.k}" type="${f.type}" ${f.type==='number'?'inputmode="decimal"':''} value="${esc(f.val)}">`).join('');
+function openEdit(title,fields,onSave,onDel,saveLabel,delLabel){
+  $('edT').textContent=title;$('edS').textContent=saveLabel||'שמור';$('edD').style.display=onDel?'':'none';$('edD').textContent=delLabel||'🗑️ מחק';
+  $('edF').innerHTML=fields.map(f=>f.type==='select'?`<label>${f.label}</label><select id="f_${f.k}">${f.opts.map(([v,t])=>`<option value="${v}"${v===f.val?' selected':''}>${t}</option>`).join('')}</select>`:`<label>${f.label}</label><input id="f_${f.k}" type="${f.type}" ${f.type==='number'?'inputmode="decimal"':''} value="${esc(f.val)}">`).join('');
   $('edS').onclick=async()=>{const v={};fields.forEach(f=>v[f.k]=$('f_'+f.k).value);if(await onSave(v)!==false)$('edlg').close()};
   $('edD').onclick=async()=>{if(onDel&&await onDel())$('edlg').close()};
   $('edC').onclick=()=>$('edlg').close();$('edlg').showModal()
@@ -317,6 +319,7 @@ function loadWall(file){
 
 /* ---------- render ---------- */
 function render(){
+  if(applyRecurring())save();
   const m=sim(),p=m.total,t=dayNum(today()),cur=dailyOn(t);
   $('pool').innerHTML=fmt(m.sav);
   if(p>=0)debtOpen=false;
@@ -412,8 +415,8 @@ try{new IntersectionObserver(es=>{$('fab').style.display=es[0].isIntersecting?'n
 $('fab').onclick=()=>{$('amt').scrollIntoView({block:'center',behavior:'smooth'});$('amt').focus({preventScroll:true})};
 $('addBtn').onclick=async()=>{
   const a=parseFloat($('amt').value);if(!(a>0))return $('amt').focus();
-  if(!await addTo(pick.p,a,$('note').value.trim(),$('date').value||today()))return;
-  $('amt').value='';$('note').value='';$('date').value=today();pick.p='p';renderPick('p')
+  if(!await addTo(pick.p,a,$('note').value.trim(),$('date').value||today(),$('rec_p').value))return;
+  $('rec_p').value='';$('amt').value='';$('note').value='';$('date').value=today();pick.p='p';renderPick('p')
 };
 $('gAdd').onclick=()=>{const n=$('gname').value.trim(),pr=parseFloat($('gprice').value);if(!n||!(pr>0))return;S.goals.push({id:uid(),name:n,price:pr});$('gname').value='';$('gprice').value='';save();render()};
 window.editEx=id=>{const e=S.expenses.find(x=>x.id===id);if(!e)return;
@@ -446,13 +449,37 @@ function personalAlloc(m){const[y,mo]=m.split('-').map(Number),first=dayNum(m+'-
 const CATS=[['m','🏠','חובה'],['f','🔁','קבועות'],['p','🎈','מותרות']],pick={p:'p',m:'m',f:'f'};
 function renderPick(x){const el=$('cp_'+x);if(!el)return;
   el.innerHTML=CATS.map(([c,em,n])=>`<button type="button" class="chip${pick[x]===c?' sel':''}" data-c="${c}">${em} ${n}</button>`).join('');
-  el.querySelectorAll('button').forEach(b=>b.onclick=()=>{pick[x]=b.dataset.c;renderPick(x)})}
-async function addTo(cat,a,n,d){
+  el.querySelectorAll('button').forEach(b=>b.onclick=()=>{pick[x]=b.dataset.c;renderPick(x)});const w=$('rcw_'+x);if(w)w.hidden=pick[x]==='p'}
+async function addTo(cat,a,n,d,rec){
   if(cat==='p'){const p=pool();
     if(p>=0&&a>p&&!await ask('🤔','אתה בטוח?',`החיוב גדול מהזמין עכשיו (${f0(p)}). לא נורא, רק רוצה לוודא שזה מה שרצית.`,'כן, תוסיף','רגע, לא'))return false;
     const id=uid();S.expenses.push({id,amount:a,note:n,date:d});save();render();
     toast((tabNowIs()==='p'?'':'נרשם ב🎈 מותרות · ')+praise(),()=>{S.expenses=S.expenses.filter(x=>x.id!==id);save();render()});return true}
+  if(rec){makeRecur(cat,a,n,d,rec);return true}
   addBill(cat,a,n,d);return true}
+/* ---------- recurring charges (fixed amount, every month / week) ---------- */
+const numIso=n=>new Date(n*864e5).toISOString().slice(0,10);
+function occs(r,until){const out=[],u=dayNum(until);
+  if(r.freq==='w'){for(let n=dayNum(r.start);n<=u&&out.length<1500;n+=7)out.push(numIso(n))}
+  else{let m=r.start.slice(0,7),i=0;while(m+'-01'<=until&&i++<240){const[y,mo]=m.split('-').map(Number),d=Math.min(r.day,new Date(y,mo,0).getDate()),s=m+'-'+String(d).padStart(2,'0');
+    if(s>=r.start&&s<=until)out.push(s);m=shiftM(m,1)}}
+  return out}
+function applyRecurring(){let ch=false;const t=today();
+  for(const r of S.recur){if(!r.on)continue;
+    for(const d of occs(r,t)){if(r.last&&d<=r.last)continue;S.bills.push({id:uid(),cat:r.cat,amount:r.amount,note:r.note,date:d,rid:r.id});r.last=d;ch=true}}
+  return ch}
+function nextOcc(r){const t=today();return occs(r,numIso(dayNum(t)+400)).find(d=>d>t)||''}
+const dmy=d=>new Date(d+'T12:00').toLocaleDateString('he-IL',{day:'numeric',month:'numeric',year:'numeric'});
+const recText=r=>r.freq==='w'?`כל שבוע ביום ${new Date(r.start+'T12:00').toLocaleDateString('he-IL',{weekday:'long'}).replace('יום ','')}`:`כל חודש ב-${r.day} לחודש`;
+function makeRecur(cat,a,n,d,freq,existing){
+  const r={id:uid(),cat,amount:a,note:n,freq,day:parseInt(d.slice(8,10),10),start:d,last:existing?d:'',on:true};
+  S.recur.push(r);if(existing)existing.rid=r.id;applyRecurring();bm=today().slice(0,7);save();render();
+  toast(`נרשם 📌 ${recText(r)}`,()=>{S.recur=S.recur.filter(x=>x.id!==r.id);S.bills=S.bills.filter(b=>b.rid!==r.id);save();render()})}
+window.editRecur=id=>{const r=S.recur.find(x=>x.id===id);if(!r)return;
+  openEdit('📌 חיוב קבוע ('+recText(r)+')',[{k:'a',label:'סכום (משפיע מהחיוב הבא)',type:'number',val:r.amount},{k:'n',label:'על מה',type:'text',val:r.note}],
+  v=>{const a=parseFloat(v.a);if(!(a>0))return false;r.amount=a;r.note=v.n.trim();save();render();toast('עודכן ✅')},
+  async()=>{if(!await ask('✋','להפסיק את החיוב הקבוע?',`"${r.note||BC[r.cat].name}" לא יירשם יותר אוטומטית. מה שכבר נרשם נשאר.`,'כן, הפסק','לא, השאר'))return false;
+    S.recur=S.recur.filter(x=>x.id!==id);save();render();toast('החיוב הקבוע הופסק');return true},'שמור','⏹️ הפסק חיוב קבוע')};
 function buildBillTabs(){['m','f'].forEach(c=>{const k=BC[c];
   $('tab-'+c).innerHTML=`<section class="hero" id="sum_${c}"></section>
   <div class="mnav"><button class="ghost" id="mp_${c}" aria-label="חודש קודם">→</button><b id="ml_${c}"></b><button class="ghost" id="mn_${c}" aria-label="חודש הבא">←</button></div>
@@ -460,22 +487,28 @@ function buildBillTabs(){['m','f'].forEach(c=>{const k=BC[c];
   <div class="box"><div class="row"><input id="amt_${c}" type="number" inputmode="decimal" placeholder="סכום ב-₪"><input id="note_${c}" placeholder="${k.ph}"></div>
   <div class="row"><input id="date_${c}" type="date"><button class="chip" id="dt_${c}">היום</button><button class="chip" id="dy_${c}">אתמול</button></div>
   <p class="note" style="margin:6px 0 0">לאן להוסיף את החיוב?</p><div class="chips2 catpick" id="cp_${c}"></div>
+  <div id="rcw_${c}"><select id="rec_${c}"><option value="">לא חוזר</option><option value="m">🔁 חוזר כל חודש (באותו יום)</option><option value="w">🔁 חוזר כל שבוע (באותו יום)</option></select></div>
   <button class="main" id="add_${c}">הוסף חיוב</button><div id="fav_${c}"></div></div>
+  <div id="pin_${c}"></div>
   <h2>${k.title} 📒</h2><div class="box" id="list_${c}"></div><p class="note" style="text-align:center">לחיצה על תשלום פותחת עריכה</p>`;
   $('date_'+c).value=today();renderPick(c);
   $('mp_'+c).onclick=()=>{bm=shiftM(bm,-1);renderBills()};$('mn_'+c).onclick=()=>{bm=shiftM(bm,1);renderBills()};
   $('dt_'+c).onclick=()=>$('date_'+c).value=today();
   $('dy_'+c).onclick=()=>{const d=new Date();d.setDate(d.getDate()-1);$('date_'+c).value=iso(d)};
   $('add_'+c).onclick=async()=>{const a=parseFloat($('amt_'+c).value);if(!(a>0))return $('amt_'+c).focus();
-    if(!await addTo(pick[c],a,$('note_'+c).value.trim(),$('date_'+c).value||today()))return;
-    $('amt_'+c).value='';$('note_'+c).value='';$('date_'+c).value=today();pick[c]=c;renderPick(c)};
+    if(!await addTo(pick[c],a,$('note_'+c).value.trim(),$('date_'+c).value||today(),$('rec_'+c).value))return;
+    $('rec_'+c).value='';$('amt_'+c).value='';$('note_'+c).value='';$('date_'+c).value=today();pick[c]=c;renderPick(c)};
   ['amt_'+c,'note_'+c].forEach(i=>$(i).addEventListener('keydown',e=>{if(e.key==='Enter')$('add_'+c).click()}))})}
 function addBill(c,a,n,d){const id=uid();S.bills.push({id,cat:c,amount:a,note:n,date:d});bm=d.slice(0,7);save();render();
   toast(`נרשם ב${BC[c].em} ${BC[c].name} ✅`,()=>{S.bills=S.bills.filter(x=>x.id!==id);save();render()})}
 window.quickBill=(c,i)=>{const f=favB[c][i];if(f)addBill(c,f.amount,f.note,today())};
 window.editBill=id=>{const b=S.bills.find(x=>x.id===id);if(!b)return;
-  openEdit('עריכת תשלום ✏️',[{k:'a',label:'סכום',type:'number',val:b.amount},{k:'n',label:'על מה',type:'text',val:b.note},{k:'d',label:'תאריך',type:'date',val:b.date}],
-  v=>{const a=parseFloat(v.a);if(!(a>0))return false;b.amount=a;b.note=v.n.trim();b.date=v.d||b.date;save();render();toast('עודכן ✅')},()=>delBill(id))};
+  const f=[{k:'a',label:'סכום',type:'number',val:b.amount},{k:'n',label:'על מה',type:'text',val:b.note},{k:'d',label:'תאריך',type:'date',val:b.date}];
+  if(!b.rid)f.push({k:'r',label:'הפוך לחיוב קבוע?',type:'select',val:'',opts:[['','לא'],['m','כל חודש (באותו יום)'],['w','כל שבוע (באותו יום)']]});
+  openEdit(b.rid?'עריכת חיוב אחד 🔁 (החיוב הקבוע נשאר)':'עריכת תשלום ✏️',f,
+  v=>{const a=parseFloat(v.a);if(!(a>0))return false;b.amount=a;b.note=v.n.trim();b.date=v.d||b.date;
+    if(v.r&&!b.rid){makeRecur(b.cat,b.amount,b.note,b.date,v.r,b);return}
+    save();render();toast('עודכן ✅')},()=>delBill(id))};
 window.delBill=async id=>{const b=S.bills.find(x=>x.id===id);if(!b)return false;
   if(!await ask('🥺','למחוק את התשלום?',`"${b.note||BC[b.cat].name}" ב-${f0(b.amount)} יימחק מהרישום.`,'כן, מחק','לא, השאר'))return false;
   S.bills=S.bills.filter(x=>x.id!==id);save();render();toast('התשלום נמחק',()=>{S.bills.push(b);save();render()});return true};
@@ -518,8 +551,10 @@ function renderBills(){
     all.forEach(b=>{const k=(b.note||'')+'|'+b.amount,x=g[k]||(g[k]={note:b.note,amount:b.amount,n:0,last:''});x.n++;if(b.date>x.last)x.last=b.date});
     favB[c]=Object.values(g).sort((a,b)=>b.n-a.n||b.last.localeCompare(a.last)).slice(0,6);
     $('fav_'+c).innerHTML=favB[c].length?`<p class="note" style="margin-top:12px">חוזרים בלחיצה אחת ⚡ (✓ = כבר נרשם החודש)</p><div class="chips2">${favB[c].map((f,i)=>{const paid=all.some(b=>b.date.slice(0,7)===cm&&b.note===f.note&&b.amount===f.amount);return`<button class="chip" onclick="quickBill('${c}',${i})">${esc(f.note||BC[c].name)} ${f0(f.amount)}${paid?' ✓':''}</button>`}).join('')}</div>`:'';
+    const rs=S.recur.filter(r=>r.cat===c&&r.on);
+    $('pin_'+c).innerHTML=rs.length?`<h2>📌 חיובים קבועים</h2><div class="box">${rs.map(r=>`<div class="item" onclick="editRecur('${r.id}')"><div>🔁 ${esc(r.note||BC[c].name)}<small>${recText(r)} · הבא: ${dmy(nextOcc(r))}</small></div><div class="ia">${fmt(r.amount)} ✏️</div></div>`).join('')}</div>`:'';
     const l=billsIn(c,bm).sort((a,b)=>b.date.localeCompare(a.date)||b.id.localeCompare(a.id));
-    $('list_'+c).innerHTML=l.length?l.map(b=>`<div class="item" onclick="editBill('${b.id}')"><div>${esc(b.note||BC[c].name)}<small>${new Date(b.date+'T12:00').toLocaleDateString('he-IL',{day:'numeric',month:'numeric',year:'numeric'})}</small></div><div class="ia">${fmt(b.amount)} ✏️<button type="button" class="ghost" aria-label="מחק תשלום" onclick="event.stopPropagation();delBill('${b.id}')">🗑️</button></div></div>`).join(''):`<div class="empty">עוד לא נרשמו ${BC[c].title} ב${monthLabel(bm)}</div>`});
+    $('list_'+c).innerHTML=l.length?l.map(b=>`<div class="item" onclick="editBill('${b.id}')"><div>${b.rid?'🔁 ':''}${esc(b.note||BC[c].name)}<small>${new Date(b.date+'T12:00').toLocaleDateString('he-IL',{day:'numeric',month:'numeric',year:'numeric'})}</small></div><div class="ia">${fmt(b.amount)} ✏️<button type="button" class="ghost" aria-label="מחק תשלום" onclick="event.stopPropagation();delBill('${b.id}')">🗑️</button></div></div>`).join(''):`<div class="empty">עוד לא נרשמו ${BC[c].title} ב${monthLabel(bm)}</div>`});
   /* income tab: the only place income is shown */
   $('ml_i').textContent=monthLabel(bm);
   $('sum_i').innerHTML=`<p>${monthLabel(bm)}</p>${I>0?`<p style="margin-top:6px">💰 פנוי לחיסכון</p><div class="big">${fmt(Math.max(0,free))}</div><p>${free>0?'כסף שלא נכלל באף חלוקה, אפשר לחסוך אותו 🌱':free===0?'הכול מתחלק בדיוק, כל הכבוד על התכנון 👏':`ההוצאות עוברות את ההכנסה ב-${fmt(-free)}. בלי לחץ, אפשר להתאים 💛`}</p>`:'<p style="margin:8px 0">הוסף הכנסה ונראה לך כמה נשאר לחיסכון 🌱</p>'}
